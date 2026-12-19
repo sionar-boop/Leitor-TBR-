@@ -37,7 +37,7 @@ header p{margin:0 0 16px;color:var(--lime);font-size:15px}
 </style>
 <header><div class="in">
 <h1>Leitor de TBR</h1>
-<p>Aponte a câmera para o número TBR e ele entra na lista sozinho. <small style="opacity:.7">(versão 4)</small></p>
+<p>Aponte a câmera para o número TBR e ele entra na lista sozinho. <small style="opacity:.7">(versão 5)</small></p>
 <button id="scan">📷 Ler etiqueta</button>
 <input id="foto" type="file" accept="image/*" capture="environment" hidden>
 <p id="msg" role="status" aria-live="polite"></p>
@@ -147,7 +147,7 @@ function loadTess(){
   tess=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})
    .then(()=>Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
      logger:m=>{if(m.progress!=null&&/load|init/.test(m.status||''))tessPct=Math.round(m.progress*100)}}))
-   .then(async w=>{await w.setParameters({tessedit_char_whitelist:'TBR0123456789',tessedit_pageseg_mode:'7'});tessOk=true;return w});
+   .then(async w=>{await w.setParameters({tessedit_char_whitelist:'TBR0123456789',tessedit_pageseg_mode:'6'});tessOk=true;return w});
   tess.catch(()=>{tess=null});return tess;
 }
 loadTess().catch(()=>{});
@@ -160,7 +160,7 @@ async function viaOcr(img){
       const {data}=await w.recognize(canvasFrom(img,1800,rot));
       const t=norm(data.text.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/0(?=\s*\d)/,'0').replace(/T\s*8\s*R/gi,'TBR'));
       if(t)return t;
-    }}finally{await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'TBR0123456789'})}
+    }}finally{await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'TBR0123456789'})}
   }catch(e){return 'ERRO'}
   return null;
 }
