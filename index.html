@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leitor de TBR</title>
+<meta name="claude:search" content="Leitor de códigos TBR de etiquetas de pacotes. A pessoa tira uma foto da etiqueta com a câmera do celular, o código TBR é lido pelo código de barras ou pelo texto e entra numa lista tipo bloco de notas, um por linha. Tem botão para copiar tudo de uma vez. Visual escuro verde com botão grande de escanear.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f2,#0f1a16);--card:light-dark(#fff,#16251f);--ink:light-dark(#10201a,#e8f2ec);--mute:light-dark(#5a6b63,#9db2a7);--g:#00463c;--lime:#e6f5c8;--acc:#ff6f59;--line:light-dark(#d6e0da,#2a3c34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter",system-ui,sans-serif;overflow-x:clip}
+button,label.btn{font:inherit;font-weight:600;border:0;border-radius:14px;min-height:48px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible,label.btn:focus-within,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--g);color:#fff;padding:20px 16px 22px}
+header .in{max-width:640px;margin:0 auto}
+h1{font:800 30px/1.05 "Inter",system-ui,sans-serif;margin:0 0 6px}
+header p{margin:0 0 16px;color:var(--lime);font-size:15px}
+#scan{width:100%;min-height:72px;font-size:20px;background:var(--lime);color:var(--g)}
+#cam{position:fixed;inset:0;z-index:9;background:#000;display:none;flex-direction:column}
+#cam.on{display:flex}
+#cam video{flex:1;width:100%;object-fit:cover;min-height:0}
+#cam .mira{position:absolute;left:8%;right:8%;top:35%;height:22%;border:3px solid var(--lime);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+#cam .mira::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:var(--acc);animation:sc 1.4s ease-in-out infinite alternate}
+@keyframes sc{from{transform:translateY(-40px)}to{transform:translateY(40px)}}
+#cam .txt{position:absolute;top:calc(35% - 44px);left:0;right:0;text-align:center;color:#fff;font-weight:600}
+#cam .bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#000}
+#fechar{background:#333;color:#fff}#tirar{background:var(--lime);color:var(--g)}
+#msg{margin:12px 0 0;min-height:24px;font-size:15px;color:#fff}
+#msg.ok{color:var(--lime)}#msg.err{color:#ffb3a7}
+</style>
+<header><div class="in">
+<h1>Leitor de TBR</h1>
+<p>Aponte para a etiqueta, tire a foto e o código entra na lista.</p>
+<button id="scan">📷 Ler etiqueta</button>
+<input id="foto" type="file" accept="image/*" capture="environment" hidden>
+<p id="msg" role="status" aria-live="polite"></p>
+</div></header>
+<div id="cam" role="dialog" aria-label="Câmera">
+<video id="vid" playsinline muted></video>
+<div class="txt">Coloque o código de barras do TBR na mira</div>
+<div class="mira"></div>
+<div class="bar"><button id="fechar">Cancelar</button><button id="tirar">Tirar foto</button></div>
+</div>
+
+<style>
+main{max-width:640px;margin:0 auto;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.top b{font-size:18px}.top span{color:var(--mute);font-size:14px}
+textarea{width:100%;min-height:42vh;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px;font:17px/1.7 ui-monospace,Menlo,Consolas,monospace;resize:vertical;
+background-image:repeating-linear-gradient(transparent 0 calc(1.7em - 1px),var(--line) calc(1.7em - 1px) 1.7em);background-attachment:local;background-position:0 14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+#copy{grid-column:1/-1;background:var(--g);color:#fff;min-height:60px;font-size:18px}
+.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.manual{display:flex;gap:8px;margin-top:16px}
+.manual input{flex:1;font:16px ui-monospace,monospace;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;text-transform:uppercase}
+.manual button{background:var(--line);color:var(--ink)}
+#confirm{display:none;margin-top:12px;padding:14px;border-radius:14px;background:var(--card);border:2px solid var(--acc)}
+#confirm.on{display:block}#confirm p{margin:0 0 10px}
+#confirm .row{margin:0}
+#yes{background:var(--acc);color:#fff}
+small{display:block;color:var(--mute);margin-top:18px;font-size:13px}
+</style>
+<main>
+<div class="top"><b>Bloco de notas</b><span id="count">0 códigos</span></div>
+<textarea id="notas" spellcheck="false" aria-label="Lista de códigos TBR" placeholder="Os TBR lidos aparecem aqui, um por linha."></textarea>
+<div class="row">
+<button id="copy">Copiar tudo</button>
+<button id="undo" class="sec">Apagar último</button>
+<button id="clear" class="sec">Limpar lista</button>
+</div>
+<div id="confirm"><p>Apagar todos os códigos da lista?</p><div class="row"><button id="yes">Sim, apagar</button><button id="no" class="sec">Cancelar</button></div></div>
+<form class="manual" id="mform"><input id="manual" placeholder="Digitar TBR à mão" autocomplete="off" aria-label="Digitar TBR à mão"><button>Adicionar</button></form>
+<small>Dica: foto com a etiqueta esticada e bem iluminada lê mais rápido. A lista fica salva neste aparelho até você limpar. Códigos repetidos não entram duas vezes.</small>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const notas=$('notas'),msg=$('msg');
+const KEY='leitor-tbr-lista';
+const RX=/T\s*B\s*R[\s\/\\|.\-]*((?:\d\s?){8,13})/i;
+
+function say(t,k){msg.textContent=t;msg.className=k||''}
+function lines(){return notas.value.split('\n').map(s=>s.trim()).filter(Boolean)}
+function save(){try{localStorage.setItem(KEY,notas.value)}catch(e){} $('count').textContent=lines().length+(lines().length===1?' código':' códigos')}
+function add(code){
+  code=code.toUpperCase().replace(/\s/g,'');
+  if(lines().includes(code)){say('⚠️ '+code+' já está na lista.','err');return false}
+  const v=notas.value.replace(/\s+$/,'');
+  notas.value=(v?v+'\n':'')+code+'\n';
+  notas.scrollTop=notas.scrollHeight;save();
+  say('✅ '+code+' adicionado.','ok');return true;
+}
+function norm(t){const m=RX.exec(t||'');return m?'TBR'+m[1].replace(/\s/g,''):null}
+
+// --- leitura pelo código de barras ---
+function loadImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u})}
+function canvasFrom(img,max,rot,crop){
+  let w=img.naturalWidth,h=img.naturalHeight,s=Math.min(1,max/Math.max(w,h));
+  const [cx,cy,cw,ch]=crop||[0,0,1,1];
+  const sw=w*cw,sh=h*ch,dw=Math.round(sw*s),dh=Math.round(sh*s);
+  const c=document.createElement('canvas'),r=rot%180!==0;
+  c.width=r?dh:dw;c.height=r?dw:dh;
+  const x=c.getContext('2d',{willReadFrequently:true});
+  x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);
+  x.drawImage(img,w*cx,h*cy,sw,sh,-dw/2,-dh/2,dw,dh);return c;
+}
+async function viaDetector(img){
+  if(!('BarcodeDetector' in window))return null;
+  try{
+    const d=new BarcodeDetector({formats:['code_128','code_39','ean_13','qr_code','data_matrix']});
+    for(const max of [1600,2400]){
+      for(const b of await d.detect(canvasFrom(img,max,0))){const t=norm(b.rawValue);if(t)return t}
+    }
+  }catch(e){}
+  return null;
+}
+function viaZxing(img){
+  if(!window.ZXing)return null;
+  const Z=ZXing,hints=new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39]);
+  hints.set(Z.DecodeHintType.TRY_HARDER,true);
+  const reader=new Z.MultiFormatReader();reader.setHints(hints);
+  const crops=[null,[0,0,1,.5],[0,.5,1,.5],[0,0,.5,1],[.5,0,.5,1],[0,.25,1,.5],[.25,0,.5,1]];
+  for(const crop of crops)for(const rot of [0,90]){
+    try{
+      const c=canvasFrom(img,1400,rot,crop);
+      const bmp=new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)));
+      const t=norm(reader.decode(bmp).getText());if(t)return t;
+    }catch(e){}
+  }
+  return null;
+}
+// --- leitura pelo texto escrito (reserva) ---
+let tess=null;
+function loadTess(){
+  if(tess)return tess;
+  tess=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})
+   .then(()=>Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'}));
+  tess.catch(()=>{tess=null});return tess;
+}
+async function viaOcr(img){
+  try{
+    const w=await loadTess();
+    for(const rot of [0,90,270]){
+      say('🔎 Lendo o texto da etiqueta…');
+      const {data}=await w.recognize(canvasFrom(img,1800,rot));
+      const t=norm(data.text.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/0(?=\s*\d)/,'0').replace(/T\s*8\s*R/gi,'TBR'));
+      if(t)return t;
+    }
+  }catch(e){return 'ERRO'}
+  return null;
+}
+
+// --- bip ---
+let ac=null;
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function beep(){
+  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+  if(!ac)return;
+  try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    o.type='square';o.frequency.value=2000;g.gain.setValueAtTime(.25,t);g.gain.setValueAtTime(0,t+.15);
+    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.16)}catch(e){}
+}
+
+// --- câmera ao vivo ---
+const cam=$('cam'),vid=$('vid');
+let stream=null,timer=null,busy=false,det=null,zr=null;
+function stopCam(){clearInterval(timer);timer=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.srcObject=null;cam.classList.remove('on')}
+function zxReader(){
+  if(zr||!window.ZXing)return zr;
+  const Z=ZXing,h=new Map();
+  h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39]);h.set(Z.DecodeHintType.TRY_HARDER,true);
+  zr=new Z.MultiFormatReader();zr.setHints(h);return zr;
+}
+async function tick(){
+  if(busy||!stream||vid.readyState<2)return;busy=true;
+  try{
+    let t=null;
+    if(det){for(const b of await det.detect(vid)){t=norm(b.rawValue);if(t)break}}
+    else if(zxReader()){
+      const w=vid.videoWidth,h=vid.videoHeight,c=document.createElement('canvas');
+      const s=Math.min(1,1000/Math.max(w,h));c.width=w*s;c.height=h*s;
+      c.getContext('2d',{willReadFrequently:true}).drawImage(vid,0,0,c.width,c.height);
+      try{t=norm(zr.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText())}catch(e){}
+    }
+    if(t&&stream){stopCam();beep();add(t)}
+  }catch(e){}
+  busy=false;
+}
+async function openCam(){
+  if(!navigator.mediaDevices?.getUserMedia)throw 0;
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  vid.srcObject=stream;cam.classList.add('on');await vid.play();
+  try{if('BarcodeDetector' in window)det=det||new BarcodeDetector({formats:['code_128','code_39']})}catch(e){det=null}
+  say('');timer=setInterval(tick,250);
+}
+$('scan').addEventListener('click',async()=>{
+  unlock();
+  try{await openCam()}catch(e){stopCam();$('foto').click()}
+});
+$('fechar').addEventListener('click',()=>stopCam());
+$('tirar').addEventListener('click',()=>{stopCam();$('foto').click()});
+
+$('foto').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  say('🔎 Lendo o código de barras…');
+  let img;try{img=await loadImg(f)}catch(x){say('Não consegui abrir a foto. Tente de novo.','err');return}
+  let t=await viaDetector(img)||viaZxing(img);
+  if(!t){t=await viaOcr(img)}
+  URL.revokeObjectURL(img.src);
+  if(t&&t!=='ERRO'){beep();add(t)}
+  else say('❌ Não achei o TBR. Tire outra foto mais de perto e com a etiqueta esticada, ou digite abaixo.','err');
+});
+
+$('copy').addEventListener('click',async()=>{
+  const txt=lines().join('\n');if(!txt){say('A lista está vazia.','err');return}
+  try{await navigator.clipboard.writeText(txt);say('📋 '+lines().length+' códigos copiados. É só colar no programa.','ok')}
+  catch(e){notas.focus();notas.select();say('Texto selecionado: toque e segure para copiar.','ok')}
+});
+$('undo').addEventListener('click',()=>{const l=lines();if(!l.length)return;const r=l.pop();notas.value=l.length?l.join('\n')+'\n':'';save();say('Apagado: '+r)});
+$('clear').addEventListener('click',()=>{if(lines().length)$('confirm').classList.add('on')});
+$('no').addEventListener('click',()=>$('confirm').classList.remove('on'));
+$('yes').addEventListener('click',()=>{notas.value='';save();$('confirm').classList.remove('on');say('Lista limpa.')});
+$('mform').addEventListener('submit',e=>{e.preventDefault();const v=$('manual').value.trim();if(!v)return;const t=norm(v)||(/^\d{8,13}$/.test(v)?'TBR'+v:null);if(!t){say('Isso não parece um TBR (ex.: TBR965580137).','err');return}if(add(t))$('manual').value=''});
+notas.addEventListener('input',save);
+
+function start(d){
+  let v=d&&typeof d.v==='string'?d.v:null;
+  if(v===null){try{v=localStorage.getItem(KEY)||''}catch(e){v=''}}
+  notas.value=v;save();
+  window.claude?.hot?.snapshot(()=>({v:notas.value}));
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
