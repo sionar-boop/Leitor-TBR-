@@ -25,10 +25,10 @@ header p{margin:0 0 16px;color:var(--lime);font-size:15px}
 #cam{position:fixed;inset:0;z-index:9;background:#000;display:none;flex-direction:column}
 #cam.on{display:flex}
 #cam video{flex:1;width:100%;object-fit:cover;min-height:0}
-#cam .mira{position:absolute;left:8%;right:8%;top:35%;height:22%;border:3px solid var(--lime);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+#cam .mira{position:absolute;left:6%;right:6%;top:32%;height:26%;border:3px solid var(--lime);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
 #cam .mira::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:var(--acc);animation:sc 1.4s ease-in-out infinite alternate}
 @keyframes sc{from{transform:translateY(-40px)}to{transform:translateY(40px)}}
-#cam .txt{position:absolute;top:calc(35% - 44px);left:0;right:0;text-align:center;color:#fff;font-weight:600}
+#cam .txt{position:absolute;top:calc(32% - 64px);left:0;right:0;text-align:center;color:#fff;font-weight:600}
 #cam .bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#000}
 #fechar{background:#333;color:#fff}#tirar{background:var(--lime);color:var(--g)}
 #msg{margin:12px 0 0;min-height:24px;font-size:15px;color:#fff}
@@ -43,9 +43,9 @@ header p{margin:0 0 16px;color:var(--lime);font-size:15px}
 </div></header>
 <div id="cam" role="dialog" aria-label="Câmera">
 <video id="vid" playsinline muted></video>
-<div class="txt">Coloque o código de barras do TBR na mira</div>
+<div class="txt">Mire no código de barras + o número TBR<br><small style="color:var(--lime);font-weight:400">Lê sozinho — não precisa apertar nada</small></div>
 <div class="mira"></div>
-<div class="bar"><button id="fechar">Cancelar</button><button id="tirar">Tirar foto</button></div>
+<div class="bar" style="grid-template-columns:1fr"><button id="fechar">Cancelar</button></div>
 </div>
 
 <style>
@@ -180,34 +180,65 @@ function zxReader(){
   h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39]);h.set(Z.DecodeHintType.TRY_HARDER,true);
   zr=new Z.MultiFormatReader();zr.setHints(h);return zr;
 }
+// recorta da imagem da câmera só a área da mira (com folga)
+function miraCanvas(maxW,rot){
+  const vw=vid.videoWidth,vh=vid.videoHeight,vr=vid.getBoundingClientRect(),mr=document.querySelector('#cam .mira').getBoundingClientRect();
+  const s=Math.max(vr.width/vw,vr.height/vh),ox=(vw*s-vr.width)/2,oy=(vh*s-vr.height)/2;
+  const pad=24;
+  let x=(mr.left-vr.left-pad+ox)/s,y=(mr.top-vr.top-pad+oy)/s,w=(mr.width+pad*2)/s,h=(mr.height+pad*2)/s;
+  x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);
+  const k=Math.min(1,maxW/w),dw=Math.round(w*k),dh=Math.round(h*k),c=document.createElement('canvas'),r=rot%180!==0;
+  c.width=r?dh:dw;c.height=r?dw:dh;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/180);g.drawImage(vid,x,y,w,h,-dw/2,-dh/2,dw,dh);
+  return c;
+}
+let found=false,n=0,ocrBusy=false,ocrW=null;
+function achou(t){
+  if(found||!t||!stream)return;
+  found=true;stopCam();beep();add(t);
+}
 async function tick(){
-  if(busy||!stream||vid.readyState<2)return;busy=true;
+  if(busy||found||!stream||vid.readyState<2)return;busy=true;n++;
   try{
     let t=null;
-    if(det){for(const b of await det.detect(vid)){t=norm(b.rawValue);if(t)break}}
-    else if(zxReader()){
-      const w=vid.videoWidth,h=vid.videoHeight,c=document.createElement('canvas');
-      const s=Math.min(1,1000/Math.max(w,h));c.width=w*s;c.height=h*s;
-      c.getContext('2d',{willReadFrequently:true}).drawImage(vid,0,0,c.width,c.height);
+    if(det){
+      for(const b of await det.detect(vid)){t=norm(b.rawValue);if(t)break}
+      if(!t)for(const b of await det.detect(miraCanvas(1600,0))){t=norm(b.rawValue);if(t)break}
+    }
+    if(!t&&zxReader()){
+      const c=miraCanvas(1200,n%2?0:90);
       try{t=norm(zr.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText())}catch(e){}
     }
-    if(t&&stream){stopCam();beep();add(t)}
+    achou(t);
   }catch(e){}
   busy=false;
+  // leitura do texto em paralelo (para código de barras amassado)
+  if(!found&&ocrW&&!ocrBusy){
+    ocrBusy=true;
+    try{
+      const {data}=await ocrW.recognize(miraCanvas(1100,0));
+      achou(norm(data.text.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/T\s*8\s*R/gi,'TBR')));
+    }catch(e){}
+    ocrBusy=false;
+  }
 }
 async function openCam(){
   if(!navigator.mediaDevices?.getUserMedia)throw 0;
+  found=false;
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
   vid.srcObject=stream;cam.classList.add('on');await vid.play();
+  try{const tr=stream.getVideoTracks()[0],cp=tr.getCapabilities?.()||{};
+    if(cp.focusMode&&cp.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]});}catch(e){}
   try{if('BarcodeDetector' in window)det=det||new BarcodeDetector({formats:['code_128','code_39']})}catch(e){det=null}
-  say('');timer=setInterval(tick,250);
+  if(!ocrW)loadTess().then(w=>{ocrW=w}).catch(()=>{});
+  say('');timer=setInterval(tick,200);
 }
 $('scan').addEventListener('click',async()=>{
   unlock();
   try{await openCam()}catch(e){stopCam();$('foto').click()}
 });
 $('fechar').addEventListener('click',()=>stopCam());
-$('tirar').addEventListener('click',()=>{stopCam();$('foto').click()});
 
 $('foto').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
