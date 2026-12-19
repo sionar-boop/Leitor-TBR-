@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ícone: código de barras com linha de leitura -->
+<!-- Ícone original: caixa de pacote laranja com código de barras (cores no estilo logística) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#E6F5C8" android:pathData="M34,36h4v30h-4z M41,36h2v30h-2z M46,36h5v30h-5z M54,36h2v30h-2z M59,36h3v30h-3z M65,36h2v30h-2z M70,36h4v30h-4z" />
-    <path android:fillColor="#FF6F59" android:pathData="M30,50h48v3h-48z" />
-    <path android:fillColor="#E6F5C8" android:pathData="M34,70h40v4h-40z" />
+    <group android:scaleX="1.25" android:scaleY="1.25" android:pivotX="54" android:pivotY="54">
+    <!-- tampa da caixa -->
+    <path android:fillColor="#FFB84D" android:pathData="M32,40 L54,30 L76,40 L54,50 Z" />
+    <!-- lado esquerdo -->
+    <path android:fillColor="#FF9900" android:pathData="M32,40 L54,50 L54,78 L32,68 Z" />
+    <!-- lado direito -->
+    <path android:fillColor="#E07B00" android:pathData="M76,40 L54,50 L54,78 L76,68 Z" />
+    <!-- fita -->
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.35" android:pathData="M42,35.5 L64,45.5 L64,48 L42,38 Z" />
+    <!-- etiqueta com código de barras -->
+    <path android:fillColor="#FFFFFF" android:pathData="M36,52 L50,58.4 L50,70 L36,63.6 Z" />
+    <path android:fillColor="#232F3E" android:pathData="M38,54.2 L39,54.7 L39,63.4 L38,62.9 Z M40.5,55.4 L41,55.6 L41,64.3 L40.5,64.1 Z M42.3,56.2 L43.8,56.9 L43.8,65.6 L42.3,64.9 Z M45,57.4 L45.5,57.6 L45.5,66.3 L45,66.1 Z M46.8,58.2 L48,58.8 L48,67.5 L46.8,66.9 Z" />
+    </group>
 </vector>

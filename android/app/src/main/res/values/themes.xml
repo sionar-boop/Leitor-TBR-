@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="verde">#00463C</color>
+    <color name="azulIcone">#232F3E</color>
     <color name="lima">#E6F5C8</color>
     <color name="coral">#FF6F59</color>
     <color name="fundo">#0F1A16</color>
