@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="verde">#00463C</color>
+    <color name="lima">#E6F5C8</color>
+    <color name="coral">#FF6F59</color>
+    <color name="fundo">#0F1A16</color>
+    <color name="cartao">#16251F</color>
+    <color name="texto">#E8F2EC</color>
+    <color name="apagado">#9DB2A7</color>
+
+    <style name="Tema" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/lima</item>
+        <item name="colorOnPrimary">@color/verde</item>
+        <item name="colorSecondary">@color/coral</item>
+        <item name="android:colorBackground">@color/fundo</item>
+        <item name="android:statusBarColor">@color/verde</item>
+        <item name="android:navigationBarColor">@color/fundo</item>
+    </style>
+
+    <style name="Tema.Camera">
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+</resources>

@@ -1,0 +1,164 @@
+package br.com.leitortbr
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.util.Size
+import android.view.MotionEvent
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+class ScanActivity : AppCompatActivity() {
+
+    private lateinit var preview: PreviewView
+    private lateinit var status: TextView
+    private lateinit var executor: ExecutorService
+    private var camera: Camera? = null
+    private var luz = false
+
+    @Volatile private var terminou = false
+    private var ultimoTexto: String? = null
+    private var vezes = 0
+
+    private val leitorBarras = BarcodeScanning.getClient(
+        BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39)
+            .build()
+    )
+    private val leitorTexto = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+    private val pedirCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) abrirCamera() else {
+            Toast.makeText(this, "Sem permissão da câmera não dá para ler.", Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_scan)
+        preview = findViewById(R.id.preview)
+        status = findViewById(R.id.status)
+        executor = Executors.newSingleThreadExecutor()
+
+        findViewById<MaterialButton>(R.id.btnCancelar).setOnClickListener { finish() }
+        findViewById<MaterialButton>(R.id.btnLuz).setOnClickListener {
+            luz = !luz
+            camera?.cameraControl?.enableTorch(luz)
+        }
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            abrirCamera()
+        } else {
+            pedirCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun abrirCamera() {
+        val futuro = ProcessCameraProvider.getInstance(this)
+        futuro.addListener({
+            val provider = futuro.get()
+
+            val prev = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
+
+            val resolucao = ResolutionSelector.Builder()
+                .setResolutionStrategy(
+                    ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                ).build()
+
+            val analise = ImageAnalysis.Builder()
+                .setResolutionSelector(resolucao)
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+            analise.setAnalyzer(executor) { analisar(it) }
+
+            try {
+                provider.unbindAll()
+                camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, prev, analise)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Não consegui abrir a câmera.", Toast.LENGTH_LONG).show()
+                finish()
+            }
+
+            // Toque na tela para focar
+            preview.setOnTouchListener { _, ev ->
+                if (ev.action == MotionEvent.ACTION_UP) {
+                    val p = preview.meteringPointFactory.createPoint(ev.x, ev.y)
+                    camera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(p).build())
+                }
+                true
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    @androidx.annotation.OptIn(ExperimentalGetImage::class)
+    private fun analisar(proxy: ImageProxy) {
+        val media = proxy.image
+        if (media == null || terminou) { proxy.close(); return }
+        val img = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
+
+        // 1º: código de barras (o mais rápido e certeiro)
+        leitorBarras.process(img).addOnCompleteListener { tb ->
+            val porBarras = if (tb.isSuccessful) tb.result.firstNotNullOfOrNull { Tbr.parse(it.rawValue) } else null
+            if (porBarras != null || terminou) {
+                if (porBarras != null) achou(porBarras)
+                proxy.close()
+                return@addOnCompleteListener
+            }
+            // 2º: o texto "TBR..." escrito embaixo (etiqueta amassada)
+            leitorTexto.process(img).addOnCompleteListener { tt ->
+                if (tt.isSuccessful && !terminou) {
+                    val lido = tt.result.textBlocks.flatMap { it.lines }.firstNotNullOfOrNull { Tbr.parse(it.text) }
+                    if (lido != null) {
+                        if (lido == ultimoTexto) vezes++ else { ultimoTexto = lido; vezes = 1 }
+                        status.text = "Lendo: $lido"
+                        if (vezes >= 2) achou(lido)
+                    }
+                }
+                proxy.close()
+            }
+        }
+    }
+
+    private fun achou(codigo: String) {
+        if (terminou) return
+        terminou = true
+        runOnUiThread {
+            setResult(RESULT_OK, Intent().putExtra("tbr", codigo))
+            finish()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        executor.shutdown()
+        leitorBarras.close()
+        leitorTexto.close()
+    }
+}
