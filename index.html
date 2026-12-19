@@ -25,10 +25,11 @@ header p{margin:0 0 16px;color:var(--lime);font-size:15px}
 #cam{position:fixed;inset:0;z-index:9;background:#000;display:none;flex-direction:column}
 #cam.on{display:flex}
 #cam video{flex:1;width:100%;object-fit:cover;min-height:0}
-#cam .mira{position:absolute;left:6%;right:6%;top:32%;height:26%;border:3px solid var(--lime);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
-#cam .mira::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:var(--acc);animation:sc 1.4s ease-in-out infinite alternate}
+#cam .mira{position:absolute;left:5%;right:5%;top:44%;height:10%;border:3px solid var(--lime);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+#cam .mira::after{content:none}
 @keyframes sc{from{transform:translateY(-40px)}to{transform:translateY(40px)}}
-#cam .txt{position:absolute;top:calc(32% - 64px);left:0;right:0;text-align:center;color:#fff;font-weight:600}
+#cam .st{position:absolute;top:calc(54% + 14px);left:0;right:0;text-align:center;color:var(--lime);font:600 15px/1.4 ui-monospace,monospace;padding:0 12px}
+#cam .txt{position:absolute;top:calc(44% - 70px);left:0;right:0;text-align:center;color:#fff;font-weight:600}
 #cam .bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#000}
 #fechar{background:#333;color:#fff}#tirar{background:var(--lime);color:var(--g)}
 #msg{margin:12px 0 0;min-height:24px;font-size:15px;color:#fff}
@@ -43,8 +44,9 @@ header p{margin:0 0 16px;color:var(--lime);font-size:15px}
 </div></header>
 <div id="cam" role="dialog" aria-label="Câmera">
 <video id="vid" playsinline muted></video>
-<div class="txt">Mire no código de barras + o número TBR<br><small style="color:var(--lime);font-weight:400">Lê sozinho — não precisa apertar nada</small></div>
+<div class="txt">Coloque só o número <b>TBR</b> dentro da faixa<br><small style="color:var(--lime);font-weight:400">Lê sozinho — não precisa apertar nada</small></div>
 <div class="mira"></div>
+<div class="st" id="st"></div>
 <div class="bar" style="grid-template-columns:1fr"><button id="fechar">Cancelar</button></div>
 </div>
 
@@ -139,22 +141,26 @@ function viaZxing(img){
   return null;
 }
 // --- leitura pelo texto escrito (reserva) ---
-let tess=null;
+let tess=null,tessPct=0,tessOk=false;
 function loadTess(){
   if(tess)return tess;
-  tess=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})
-   .then(()=>Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'}));
+  tess=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})
+   .then(()=>Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
+     logger:m=>{if(m.progress!=null&&/load|init/.test(m.status||''))tessPct=Math.round(m.progress*100)}}))
+   .then(async w=>{await w.setParameters({tessedit_char_whitelist:'TBR0123456789',tessedit_pageseg_mode:'7'});tessOk=true;return w});
   tess.catch(()=>{tess=null});return tess;
 }
+loadTess().catch(()=>{});
 async function viaOcr(img){
   try{
     const w=await loadTess();
-    for(const rot of [0,90,270]){
+    await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
+    try{for(const rot of [0,90,270]){
       say('🔎 Lendo o texto da etiqueta…');
       const {data}=await w.recognize(canvasFrom(img,1800,rot));
       const t=norm(data.text.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/0(?=\s*\d)/,'0').replace(/T\s*8\s*R/gi,'TBR'));
       if(t)return t;
-    }
+    }}finally{await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'TBR0123456789'})}
   }catch(e){return 'ERRO'}
   return null;
 }
@@ -184,7 +190,7 @@ function zxReader(){
 function miraCanvas(maxW,rot){
   const vw=vid.videoWidth,vh=vid.videoHeight,vr=vid.getBoundingClientRect(),mr=document.querySelector('#cam .mira').getBoundingClientRect();
   const s=Math.max(vr.width/vw,vr.height/vh),ox=(vw*s-vr.width)/2,oy=(vh*s-vr.height)/2;
-  const pad=24;
+  const pad=8;
   let x=(mr.left-vr.left-pad+ox)/s,y=(mr.top-vr.top-pad+oy)/s,w=(mr.width+pad*2)/s,h=(mr.height+pad*2)/s;
   x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);
   const k=Math.min(1,maxW/w),dw=Math.round(w*k),dh=Math.round(h*k),c=document.createElement('canvas'),r=rot%180!==0;
@@ -193,46 +199,53 @@ function miraCanvas(maxW,rot){
   g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/180);g.drawImage(vid,x,y,w,h,-dw/2,-dh/2,dw,dh);
   return c;
 }
-let found=false,n=0,ocrBusy=false,ocrW=null;
+let found=false,last='',hits=0,running=false;
 function achou(t){
   if(found||!t||!stream)return;
   found=true;stopCam();beep();add(t);
 }
-async function tick(){
-  if(busy||found||!stream||vid.readyState<2)return;busy=true;n++;
-  try{
+function limpa(c){ // cinza + contraste, ajuda a ler o texto
+  const g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.height),p=d.data;let mn=255,mx=0;
+  for(let i=0;i<p.length;i+=4){const v=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)|0;p[i]=v;if(v<mn)mn=v;if(v>mx)mx=v}
+  const k=255/Math.max(1,mx-mn);
+  for(let i=0;i<p.length;i+=4){const v=(p[i]-mn)*k;p[i]=p[i+1]=p[i+2]=v}
+  g.putImageData(d,0,0);return c;
+}
+function lerTexto(txt){
+  const m=/T[B8]R(\d{9,13})/.exec((txt||'').replace(/\s/g,''));
+  return m?'TBR'+m[1]:null;
+}
+async function loop(){
+  if(running)return;running=true;
+  const st=$('st');
+  while(stream&&!found){
+    if(vid.readyState<2){await new Promise(r=>setTimeout(r,100));continue}
     let t=null;
-    if(det){
-      for(const b of await det.detect(vid)){t=norm(b.rawValue);if(t)break}
-      if(!t)for(const b of await det.detect(miraCanvas(1600,0))){t=norm(b.rawValue);if(t)break}
-    }
-    if(!t&&zxReader()){
-      const c=miraCanvas(1200,n%2?0:90);
-      try{t=norm(zr.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText())}catch(e){}
-    }
-    achou(t);
-  }catch(e){}
-  busy=false;
-  // leitura do texto em paralelo (para código de barras amassado)
-  if(!found&&ocrW&&!ocrBusy){
-    ocrBusy=true;
+    try{if(det){for(const b of await det.detect(vid)){t=norm(b.rawValue);if(t)break}}}catch(e){}
+    if(t){achou(t);break}
+    if(!tessOk){st.textContent='Preparando leitor… '+tessPct+'%';await new Promise(r=>setTimeout(r,200));continue}
     try{
-      const {data}=await ocrW.recognize(miraCanvas(1100,0));
-      achou(norm(data.text.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/T\s*8\s*R/gi,'TBR')));
-    }catch(e){}
-    ocrBusy=false;
+      const w=await tess;
+      const {data}=await w.recognize(limpa(miraCanvas(900,0)));
+      const lido=lerTexto(data.text);
+      st.textContent=lido?'Lendo: '+lido:'Procurando TBR…';
+      if(lido){
+        if(lido===last)hits++;else{last=lido;hits=1}
+        if(hits>=2){achou(lido);break}
+      }
+    }catch(e){st.textContent='Procurando TBR…';await new Promise(r=>setTimeout(r,150))}
   }
+  running=false;
 }
 async function openCam(){
   if(!navigator.mediaDevices?.getUserMedia)throw 0;
-  found=false;
+  found=false;last='';hits=0;$('st').textContent='';
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
   vid.srcObject=stream;cam.classList.add('on');await vid.play();
   try{const tr=stream.getVideoTracks()[0],cp=tr.getCapabilities?.()||{};
     if(cp.focusMode&&cp.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]});}catch(e){}
-  try{if('BarcodeDetector' in window)det=det||new BarcodeDetector({formats:['code_128','code_39']})}catch(e){det=null}
-  if(!ocrW)loadTess().then(w=>{ocrW=w}).catch(()=>{});
-  say('');timer=setInterval(tick,200);
+  try{if('BarcodeDetector' in window)det=det||new BarcodeDetector({formats:['code_128']})}catch(e){det=null}
+  say('');loop();
 }
 $('scan').addEventListener('click',async()=>{
   unlock();
