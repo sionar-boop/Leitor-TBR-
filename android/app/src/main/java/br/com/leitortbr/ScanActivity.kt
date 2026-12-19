@@ -117,40 +117,54 @@ class ScanActivity : AppCompatActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    // estado da leitura
+    private var tbrFinal: String? = null
+    private var cidade: String? = null
+    private var horaTbr = 0L
+
     @androidx.annotation.OptIn(ExperimentalGetImage::class)
     private fun analisar(proxy: ImageProxy) {
         val media = proxy.image
         if (media == null || terminou) { proxy.close(); return }
         val img = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
 
-        // 1º: código de barras (o mais rápido e certeiro)
+        // 1º: código de barras (rápido e certeiro)
         leitorBarras.process(img).addOnCompleteListener { tb ->
+            if (terminou) { proxy.close(); return@addOnCompleteListener }
             val porBarras = if (tb.isSuccessful) tb.result.firstNotNullOfOrNull { Tbr.parse(it.rawValue) } else null
-            if (porBarras != null || terminou) {
-                if (porBarras != null) achou(porBarras)
-                proxy.close()
-                return@addOnCompleteListener
-            }
-            // 2º: o texto "TBR..." escrito embaixo (etiqueta amassada)
+            if (porBarras != null && tbrFinal == null) { tbrFinal = porBarras; horaTbr = System.currentTimeMillis() }
+
+            // 2º: texto da etiqueta -> TBR escrito (etiqueta amassada) e a cidade/CEP
             leitorTexto.process(img).addOnCompleteListener { tt ->
                 if (tt.isSuccessful && !terminou) {
-                    val lido = tt.result.textBlocks.flatMap { it.lines }.firstNotNullOfOrNull { Tbr.parse(it.text) }
-                    if (lido != null) {
-                        if (lido == ultimoTexto) vezes++ else { ultimoTexto = lido; vezes = 1 }
-                        status.text = "Lendo: $lido"
-                        if (vezes >= 2) achou(lido)
+                    val linhas = tt.result.textBlocks.flatMap { it.lines }.map { it.text }
+                    if (tbrFinal == null) {
+                        val lido = linhas.firstNotNullOfOrNull { Tbr.parse(it) }
+                        if (lido != null) {
+                            if (lido == ultimoTexto) vezes++ else { ultimoTexto = lido; vezes = 1 }
+                            if (vezes >= 2) { tbrFinal = lido; horaTbr = System.currentTimeMillis() }
+                        }
                     }
+                    val c = Distritos.identificar(linhas)
+                    if (c != null && (cidade == null || cidade == Distritos.OUTRA)) cidade = c
+                }
+                val t = tbrFinal
+                when {
+                    t == null -> status.text = ultimoTexto?.let { "Lendo: $it" } ?: "Procurando…"
+                    cidade != null && cidade != Distritos.OUTRA -> achou(t, cidade)
+                    System.currentTimeMillis() - horaTbr > 1500 -> achou(t, cidade) // não achou a cidade a tempo
+                    else -> status.text = "$t\nprocurando a cidade…"
                 }
                 proxy.close()
             }
         }
     }
 
-    private fun achou(codigo: String) {
+    private fun achou(codigo: String, cidadeLida: String?) {
         if (terminou) return
         terminou = true
         runOnUiThread {
-            setResult(RESULT_OK, Intent().putExtra("tbr", codigo))
+            setResult(RESULT_OK, Intent().putExtra("tbr", codigo).putExtra("cidade", cidadeLida))
             finish()
         }
     }

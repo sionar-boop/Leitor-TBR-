@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -10,37 +11,60 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:background="@color/verde"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Leitor de TBR"
             android:textColor="#FFFFFF"
-            android:textSize="28sp"
+            android:textSize="26sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/msg"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Distrito que você está bipando:"
+            android:textColor="@color/lima"
+            android:textSize="14sp" />
+
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Aponte a câmera para a etiqueta. Lê sozinho e dá bip."
-            android:textColor="@color/lima"
-            android:textSize="15sp" />
+            android:scrollbars="none">
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/distritos"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:singleLine="true"
+                app:singleSelection="true"
+                app:selectionRequired="true" />
+        </HorizontalScrollView>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnLer"
             android:layout_width="match_parent"
-            android:layout_height="76dp"
-            android:layout_marginTop="12dp"
+            android:layout_height="72dp"
+            android:layout_marginTop="8dp"
             android:text="📷  Ler etiqueta"
             android:textSize="20sp"
             android:textStyle="bold"
             android:textColor="@color/verde"
             app:backgroundTint="@color/lima"
-            app:cornerRadius="16dp"
-            xmlns:app="http://schemas.android.com/apk/res-auto" />
+            app:cornerRadius="16dp" />
+
+        <TextView
+            android:id="@+id/msg"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Escolha o distrito e toque em Ler etiqueta."
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -48,17 +72,21 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
             <TextView
+                android:id="@+id/titulo"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Bloco de notas"
+                android:text="Itajubá"
                 android:textColor="@color/texto"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -70,46 +98,37 @@
                 android:textColor="@color/apagado" />
         </LinearLayout>
 
-        <EditText
-            android:id="@+id/notas"
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/lista"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:layout_marginTop="8dp"
             android:background="@drawable/notas_fundo"
-            android:fontFamily="monospace"
-            android:gravity="top|start"
-            android:hint="Os TBR lidos aparecem aqui, um por linha."
-            android:inputType="textMultiLine|textNoSuggestions|textCapCharacters"
-            android:padding="14dp"
-            android:textColor="@color/texto"
-            android:textColorHint="@color/apagado"
-            android:textSize="18sp"
-            android:lineSpacingExtra="6dp" />
+            android:padding="6dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCopiar"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="62dp"
             android:layout_marginTop="12dp"
             android:text="Copiar tudo"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="#FFFFFF"
             app:backgroundTint="@color/verde"
-            app:cornerRadius="16dp"
-            xmlns:app="http://schemas.android.com/apk/res-auto" />
+            app:cornerRadius="16dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:orientation="horizontal">
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDesfazer"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
                 android:text="Apagar último"
@@ -118,10 +137,10 @@
                 android:id="@+id/btnLimpar"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
-                android:text="Limpar lista"
+                android:text="Limpar distrito"
                 android:textColor="@color/texto" />
         </LinearLayout>
     </LinearLayout>

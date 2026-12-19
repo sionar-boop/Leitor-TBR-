@@ -23,14 +23,14 @@
             android:gravity="center"
             android:shadowColor="#000000"
             android:shadowRadius="6"
-            android:text="Aponte para o código de barras do TBR"
+            android:text="Aponte para a etiqueta inteira (TBR e endereço)"
             android:textColor="#FFFFFF"
             android:textSize="17sp"
             android:textStyle="bold" />
 
         <View
             android:layout_width="match_parent"
-            android:layout_height="170dp"
+            android:layout_height="340dp"
             android:layout_marginTop="12dp"
             android:background="@drawable/mira" />
 
