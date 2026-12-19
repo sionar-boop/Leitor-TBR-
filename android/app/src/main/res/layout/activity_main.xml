@@ -16,13 +16,33 @@
         android:paddingTop="14dp"
         android:paddingBottom="14dp">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Leitor de TBR"
-            android:textColor="#FFFFFF"
-            android:textSize="26sp"
-            android:textStyle="bold" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Leitor de TBR"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/totalTopo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/notas_fundo"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="0 TBR"
+                android:textColor="@color/lima"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
@@ -45,24 +65,12 @@
                 app:selectionRequired="true" />
         </HorizontalScrollView>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnLer"
-            android:layout_width="match_parent"
-            android:layout_height="72dp"
-            android:layout_marginTop="8dp"
-            android:text="📷  Ler etiqueta"
-            android:textSize="20sp"
-            android:textStyle="bold"
-            android:textColor="@color/verde"
-            app:backgroundTint="@color/lima"
-            app:cornerRadius="16dp" />
-
         <TextView
             android:id="@+id/msg"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Escolha o distrito e toque em Ler etiqueta."
+            android:text="Escolha o distrito e toque em Ler etiqueta (ou aperte o volume)."
             android:textColor="#FFFFFF"
             android:textSize="15sp" />
     </LinearLayout>
@@ -143,5 +151,18 @@
                 android:text="Limpar distrito"
                 android:textColor="@color/texto" />
         </LinearLayout>
+
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLer"
+            android:layout_width="match_parent"
+            android:layout_height="80dp"
+            android:layout_marginTop="10dp"
+            android:text="📷  Ler etiqueta"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="@color/verde"
+            app:backgroundTint="@color/lima"
+            app:cornerRadius="16dp" />
     </LinearLayout>
 </LinearLayout>

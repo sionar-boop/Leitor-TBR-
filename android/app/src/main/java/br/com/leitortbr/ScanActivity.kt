@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Size
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.widget.TextView
 import android.widget.Toast
@@ -66,6 +67,8 @@ class ScanActivity : AppCompatActivity() {
         status = findViewById(R.id.status)
         executor = Executors.newSingleThreadExecutor()
 
+        findViewById<TextView>(R.id.topo).text =
+            "${intent.getStringExtra("distrito") ?: ""} · ${intent.getIntExtra("total", 0)} TBR"
         findViewById<MaterialButton>(R.id.btnCancelar).setOnClickListener { finish() }
         findViewById<MaterialButton>(R.id.btnLuz).setOnClickListener {
             luz = !luz
@@ -101,6 +104,8 @@ class ScanActivity : AppCompatActivity() {
             try {
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, prev, analise)
+                // lanterna já ligada
+                if (camera?.cameraInfo?.hasFlashUnit() == true) { luz = true; camera?.cameraControl?.enableTorch(true) }
             } catch (e: Exception) {
                 Toast.makeText(this, "Não consegui abrir a câmera.", Toast.LENGTH_LONG).show()
                 finish()
@@ -167,6 +172,12 @@ class ScanActivity : AppCompatActivity() {
             setResult(RESULT_OK, Intent().putExtra("tbr", codigo).putExtra("cidade", cidadeLida))
             finish()
         }
+    }
+
+    // volume aberto na câmera: não muda o som
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return true
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onDestroy() {

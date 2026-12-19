@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -39,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var msg: TextView
     private lateinit var titulo: TextView
     private lateinit var contador: TextView
+    private lateinit var totalTopo: TextView
     private lateinit var chips: ChipGroup
     private lateinit var adaptador: Adaptador
     private var tom: ToneGenerator? = null
@@ -55,6 +57,7 @@ class MainActivity : AppCompatActivity() {
         msg = findViewById(R.id.msg)
         titulo = findViewById(R.id.titulo)
         contador = findViewById(R.id.contador)
+        totalTopo = findViewById(R.id.totalTopo)
         chips = findViewById(R.id.distritos)
 
         carregar()
@@ -86,9 +89,7 @@ class MainActivity : AppCompatActivity() {
             adapter = adaptador
         }
 
-        findViewById<MaterialButton>(R.id.btnLer).setOnClickListener {
-            ler.launch(Intent(this, ScanActivity::class.java))
-        }
+        findViewById<MaterialButton>(R.id.btnLer).setOnClickListener { abrirLeitor() }
         findViewById<MaterialButton>(R.id.btnCopiar).setOnClickListener { copiar() }
         findViewById<MaterialButton>(R.id.btnDesfazer).setOnClickListener {
             val ultimo = itens.lastOrNull { it.distrito == distrito } ?: return@setOnClickListener
@@ -107,6 +108,24 @@ class MainActivity : AppCompatActivity() {
                 .show()
         }
         atualizar()
+    }
+
+    private var abrindo = false
+    private fun abrirLeitor() {
+        if (abrindo) return
+        abrindo = true
+        ler.launch(Intent(this, ScanActivity::class.java).putExtra("total", doDistrito().size).putExtra("distrito", distrito))
+    }
+
+    override fun onResume() { super.onResume(); abrindo = false }
+
+    // botão de volume também abre o leitor
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (event?.repeatCount == 0) abrirLeitor()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun doDistrito() = itens.filter { it.distrito == distrito }
@@ -147,6 +166,7 @@ class MainActivity : AppCompatActivity() {
         titulo.text = distrito
         val l = doDistrito()
         val pend = l.count { it.pendente }
+        totalTopo.text = "${l.size} TBR"
         contador.text = (if (l.size == 1) "1 código" else "${l.size} códigos") + if (pend > 0) " · $pend p/ verificar" else ""
         for (i in 0 until chips.childCount) {
             val c = chips.getChildAt(i) as Chip
