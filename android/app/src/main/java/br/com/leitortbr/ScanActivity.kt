@@ -125,6 +125,7 @@ class ScanActivity : AppCompatActivity() {
     // estado da leitura
     private var tbrFinal: String? = null
     private var cidade: String? = null
+    private var dataLida: String? = null
     private var horaTbr = 0L
 
     @androidx.annotation.OptIn(ExperimentalGetImage::class)
@@ -152,13 +153,14 @@ class ScanActivity : AppCompatActivity() {
                     }
                     val c = Distritos.identificar(linhas)
                     if (c != null && (cidade == null || cidade == Distritos.OUTRA)) cidade = c
+                    if (dataLida == null) dataLida = DataEtiqueta.ler(linhas)
                 }
                 val t = tbrFinal
                 when {
                     t == null -> status.text = ultimoTexto?.let { "Lendo: $it" } ?: "Procurando…"
-                    cidade != null && cidade != Distritos.OUTRA -> achou(t, cidade)
-                    System.currentTimeMillis() - horaTbr > 1500 -> achou(t, cidade) // não achou a cidade a tempo
-                    else -> status.text = "$t\nprocurando a cidade…"
+                    cidade != null && cidade != Distritos.OUTRA && dataLida != null -> achou(t, cidade)
+                    System.currentTimeMillis() - horaTbr > 1500 -> achou(t, cidade) // não achou tudo a tempo
+                    else -> status.text = "$t\nlendo cidade e data…"
                 }
                 proxy.close()
             }
@@ -169,7 +171,7 @@ class ScanActivity : AppCompatActivity() {
         if (terminou) return
         terminou = true
         runOnUiThread {
-            setResult(RESULT_OK, Intent().putExtra("tbr", codigo).putExtra("cidade", cidadeLida))
+            setResult(RESULT_OK, Intent().putExtra("tbr", codigo).putExtra("cidade", cidadeLida).putExtra("data", dataLida))
             finish()
         }
     }

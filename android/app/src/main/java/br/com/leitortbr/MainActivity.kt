@@ -32,9 +32,13 @@ import org.json.JSONObject
 class MainActivity : AppCompatActivity() {
 
     /** Um código lido. cidadeLida = o que estava na etiqueta; pendente = cidade não bate, falta verificar. */
-    data class Item(val codigo: String, val distrito: String, val cidadeLida: String?, var pendente: Boolean)
+    data class Item(val codigo: String, val distrito: String, val cidadeLida: String?, var pendente: Boolean,
+                    val data: String? = null, val hora: Long = System.currentTimeMillis()) {
+        val hoje get() = data != null && DataEtiqueta.ehHoje(data) && Nuvem.diaDe(hora) == Nuvem.diaDe(System.currentTimeMillis())
+    }
 
     private val itens = mutableListOf<Item>()
+    private lateinit var perfil: String
     private var distrito = Distritos.lista.first().nome
 
     private lateinit var msg: TextView
@@ -48,7 +52,7 @@ class MainActivity : AppCompatActivity() {
 
     private val ler = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val codigo = r.data?.getStringExtra("tbr")
-        if (r.resultCode == RESULT_OK && codigo != null) receber(codigo, r.data?.getStringExtra("cidade"))
+        if (r.resultCode == RESULT_OK && codigo != null) receber(codigo, r.data?.getStringExtra("cidade"), r.data?.getStringExtra("data"))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,7 +64,16 @@ class MainActivity : AppCompatActivity() {
         totalTopo = findViewById(R.id.totalTopo)
         chips = findViewById(R.id.distritos)
 
+        perfil = Perfis.atual(this)
+        findViewById<TextView>(R.id.perfil).apply {
+            text = "👤 $perfil  ·  trocar"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, PerfilActivity::class.java).putExtra("trocar", true))
+                finish()
+            }
+        }
         carregar()
+        Nuvem.limparAntigos(this)
         try { tom = ToneGenerator(AudioManager.STREAM_MUSIC, 100) } catch (_: Exception) {}
 
         // botões de distrito
@@ -91,6 +104,10 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<MaterialButton>(R.id.btnLer).setOnClickListener { abrirLeitor() }
         findViewById<MaterialButton>(R.id.btnCopiar).setOnClickListener { copiar() }
+        findViewById<MaterialButton>(R.id.btnEnviar).setOnClickListener { enviar() }
+        findViewById<MaterialButton>(R.id.btnEnviados).setOnClickListener {
+            startActivity(Intent(this, EnviadosActivity::class.java).putExtra("distrito", distrito))
+        }
         findViewById<MaterialButton>(R.id.btnDesfazer).setOnClickListener {
             val ultimo = itens.lastOrNull { it.distrito == distrito } ?: return@setOnClickListener
             itens.remove(ultimo); salvar(); atualizar()
@@ -130,22 +147,52 @@ class MainActivity : AppCompatActivity() {
 
     private fun doDistrito() = itens.filter { it.distrito == distrito }
 
-    private fun receber(codigo: String, cidadeLida: String?) {
+    private fun receber(codigo: String, cidadeLida: String?, data: String?) {
         itens.firstOrNull { it.codigo == codigo }?.let {
             som(Som.REPETIDO)
             msg.text = "⚠️ $codigo já foi bipado (${it.distrito})."
             return
         }
         val errado = cidadeLida != null && cidadeLida != distrito
-        itens.add(Item(codigo, distrito, cidadeLida, errado))
+        val novo = Item(codigo, distrito, cidadeLida, errado, data)
+        itens.add(novo)
         salvar(); atualizar()
-        if (errado) {
-            som(Som.ERRADO)
-            msg.text = "❗ $codigo é de $cidadeLida, não de $distrito. Confira: ✕ apaga, ✓ mantém."
-        } else {
-            som(Som.OK)
-            msg.text = if (cidadeLida == null) "✅ $codigo adicionado (cidade não lida)." else "✅ $codigo adicionado."
+        when {
+            errado -> {
+                som(Som.ERRADO)
+                msg.text = "❗ $codigo é de $cidadeLida, não de $distrito. Confira: ✕ apaga, ✓ mantém."
+            }
+            novo.hoje -> {
+                som(Som.HOJE)
+                msg.text = "🟡 $codigo é com data de HOJE ($data)."
+            }
+            else -> {
+                som(Som.OK)
+                msg.text = if (cidadeLida == null) "✅ $codigo adicionado (cidade não lida)." else "✅ $codigo adicionado."
+            }
         }
+    }
+
+    private fun enviar() {
+        val l = doDistrito()
+        val prontos = l.filter { !it.pendente }
+        if (prontos.isEmpty()) {
+            msg.text = if (l.isEmpty()) "Nada para enviar em $distrito." else "Verifique os códigos em vermelho antes de enviar."
+            return
+        }
+        AlertDialog.Builder(this)
+            .setMessage("Enviar ${prontos.size} códigos de $distrito como $perfil?")
+            .setPositiveButton("Enviar") { _, _ ->
+                msg.text = "Enviando…"
+                val bipes = prontos.map { Bipe(it.codigo, it.distrito, Nuvem.diaDe(it.hora), it.hora, perfil, it.hoje) }
+                Nuvem.enviar(this, bipes) { ok, erro ->
+                    if (ok) {
+                        itens.removeAll(prontos.toSet()); salvar(); atualizar()
+                        msg.text = "📤 ${prontos.size} códigos enviados. Veja em Enviados."
+                    } else msg.text = "Não consegui enviar: ${erro ?: "erro"}. Tente de novo."
+                }
+            }
+            .setNegativeButton("Cancelar", null).show()
     }
 
     private fun copiar() {
@@ -178,7 +225,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---- sons ----
-    enum class Som { OK, ERRADO, REPETIDO }
+    enum class Som { OK, ERRADO, REPETIDO, HOJE }
 
     @Suppress("DEPRECATION")
     private fun som(s: Som) {
@@ -191,6 +238,9 @@ class MainActivity : AppCompatActivity() {
                 Som.REPETIDO -> { // dois bipes curtos
                     tom?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
                 }
+                Som.HOJE -> { // bipe longo
+                    tom?.startTone(ToneGenerator.TONE_DTMF_D, 900)
+                }
             }
         } catch (_: Exception) {}
         try {
@@ -201,6 +251,7 @@ class MainActivity : AppCompatActivity() {
                 Som.OK -> VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE)
                 Som.ERRADO -> VibrationEffect.createWaveform(longArrayOf(0, 300, 120, 300, 120, 300), -1)
                 Som.REPETIDO -> VibrationEffect.createWaveform(longArrayOf(0, 100, 100, 100), -1)
+                Som.HOJE -> VibrationEffect.createOneShot(700, VibrationEffect.DEFAULT_AMPLITUDE)
             }
             v.vibrate(efeito)
         } catch (_: Exception) {}
@@ -210,24 +261,30 @@ class MainActivity : AppCompatActivity() {
     private fun salvar() {
         val a = JSONArray()
         itens.forEach {
-            a.put(JSONObject().put("c", it.codigo).put("d", it.distrito).put("l", it.cidadeLida ?: JSONObject.NULL).put("p", it.pendente))
+            a.put(JSONObject().put("c", it.codigo).put("d", it.distrito).put("l", it.cidadeLida ?: JSONObject.NULL)
+                .put("p", it.pendente).put("dt", it.data ?: JSONObject.NULL).put("h", it.hora))
         }
-        prefs.edit().putString("itens", a.toString()).apply()
+        prefs.edit().putString("itens_$perfil", a.toString()).apply()
     }
 
     private fun carregar() {
         distrito = prefs.getString("distrito", null)?.takeIf { n -> Distritos.lista.any { it.nome == n } } ?: distrito
-        val txt = prefs.getString("itens", null)
+        var txt = prefs.getString("itens_$perfil", null)
+        if (txt == null && prefs.contains("itens")) { // lista antiga, de antes dos perfis
+            txt = prefs.getString("itens", null); prefs.edit().remove("itens").apply()
+        }
         if (txt != null) {
             val a = JSONArray(txt)
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                itens.add(Item(o.getString("c"), o.getString("d"), if (o.isNull("l")) null else o.getString("l"), o.optBoolean("p")))
+                itens.add(Item(o.getString("c"), o.getString("d"), if (o.isNull("l")) null else o.getString("l"), o.optBoolean("p"),
+                    if (o.isNull("dt") || !o.has("dt")) null else o.getString("dt"), o.optLong("h", System.currentTimeMillis())))
             }
         } else {
             // lista da versão anterior (sem distritos) vai para o distrito atual
             prefs.getString("lista", "")!!.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 .forEach { itens.add(Item(it, distrito, null, false)) }
+            prefs.edit().remove("lista").apply()
             salvar()
         }
     }
@@ -252,11 +309,16 @@ class MainActivity : AppCompatActivity() {
             val it = doDistrito()[pos]
             h.num.text = "${pos + 1}."
             h.codigo.text = it.codigo
-            h.codigo.setTextColor(if (it.pendente) Color.parseColor("#FF5252") else getColor(R.color.texto))
+            h.codigo.setTextColor(when {
+                it.pendente -> Color.parseColor("#FF5252")
+                it.hoje -> Color.parseColor("#FFD54F")
+                else -> getColor(R.color.texto)
+            })
             h.linha.setBackgroundColor(if (it.pendente) Color.parseColor("#3A1414") else Color.TRANSPARENT)
             val info = when {
                 it.pendente -> "Etiqueta: ${it.cidadeLida} — confira"
                 it.cidadeLida != null && it.cidadeLida != it.distrito -> "Etiqueta: ${it.cidadeLida} — mantido"
+                it.hoje -> "📅 data de hoje (${it.data})"
                 it.cidadeLida == null -> "cidade não lida"
                 else -> null
             }
