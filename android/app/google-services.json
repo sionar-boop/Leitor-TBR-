@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "500078492584",
+    "project_id": "leitortbr",
+    "storage_bucket": "leitortbr.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:500078492584:android:53343800158cfcc6f43b9d",
+        "android_client_info": {
+          "package_name": "br.com.leitortbr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAd1g9LPI4X7nHD_2QJorfXDYxkJEG8fAI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
