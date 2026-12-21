@@ -79,7 +79,7 @@ class QrActivity : AppCompatActivity() {
             h.cod.setBackgroundColor(if (hojes[pos]) Color.parseColor("#FFD54F") else Color.TRANSPARENT)
             h.info.text = listOfNotNull(
                 quem.getOrNull(pos)?.takeIf { it.isNotEmpty() }?.let { "bipado por $it" },
-                if (hojes[pos]) "📅 data de hoje" else null,
+                if (hojes[pos]) "📅 data de hoje ou já passou" else null,
             ).joinToString("\n")
         }
     }

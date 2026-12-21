@@ -34,7 +34,9 @@ class MainActivity : AppCompatActivity() {
     /** Um código lido. cidadeLida = o que estava na etiqueta; pendente = cidade não bate, falta verificar. */
     data class Item(val codigo: String, val distrito: String, val cidadeLida: String?, var pendente: Boolean,
                     val data: String? = null, val hora: Long = System.currentTimeMillis()) {
-        val hoje get() = data != null && DataEtiqueta.ehHoje(data) && Nuvem.diaDe(hora) == Nuvem.diaDe(System.currentTimeMillis())
+        /** amarelo: data da etiqueta é a do dia do bipe ou já passou */
+        val hoje get() = DataEtiqueta.hojeOuPassou(data, hora)
+        val doDia get() = data != null && DataEtiqueta.ehHoje(data) && Nuvem.diaDe(hora) == Nuvem.diaDe(System.currentTimeMillis())
     }
 
     private val itens = mutableListOf<Item>()
@@ -165,7 +167,7 @@ class MainActivity : AppCompatActivity() {
             }
             novo.hoje -> {
                 som(Som.HOJE)
-                msg.text = "🟡 $codigo é com data de HOJE ($data)."
+                msg.text = if (novo.doDia) "🟡 $codigo é com data de HOJE ($data)." else "🟡 $codigo é com data que já passou ($data)."
             }
             else -> {
                 som(Som.OK)
@@ -319,7 +321,7 @@ class MainActivity : AppCompatActivity() {
             val info = when {
                 it.pendente -> "Etiqueta: ${it.cidadeLida} — confira"
                 it.cidadeLida != null && it.cidadeLida != it.distrito -> "Etiqueta: ${it.cidadeLida} — mantido"
-                it.hoje -> "📅 data de hoje (${it.data})"
+                it.hoje -> if (it.doDia) "📅 data de hoje (${it.data})" else "📅 data já passou (${it.data})"
                 it.cidadeLida == null -> "cidade não lida"
                 else -> null
             }

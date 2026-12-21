@@ -162,7 +162,7 @@ class EnviadosActivity : AppCompatActivity() {
         val hoje = mostrados.count { it.first.hoje }
         resumo.text = "${mostrados.size} códigos" +
             (if (repetidos > 0) " · $repetidos repetidos juntados" else "") +
-            (if (hoje > 0) " · $hoje com data de hoje" else "")
+            (if (hoje > 0) " · $hoje com data de hoje ou vencida" else "")
         lista.adapter?.notifyDataSetChanged()
     }
 
@@ -195,7 +195,7 @@ class EnviadosActivity : AppCompatActivity() {
             val (b, vezes) = mostrados[pos]
             val hora = SimpleDateFormat("HH:mm", Locale.US).format(Date(b.hora))
             h.t.text = "${pos + 1}.  ${b.tbr}\n      ${b.perfil} · $hora · ${b.distrito}" +
-                (if (vezes > 1) " · bipado $vezes×" else "") + (if (b.hoje) " · 📅 hoje" else "")
+                (if (vezes > 1) " · bipado $vezes×" else "") + (if (b.hoje) " · 📅 data hoje/vencida" else "")
             h.t.setTextColor(if (b.hoje) Color.parseColor("#FFD54F") else getColor(R.color.texto))
         }
     }
