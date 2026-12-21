@@ -46,12 +46,8 @@ class ScanActivity : AppCompatActivity() {
     private var ultimoTexto: String? = null
     private var vezes = 0
 
-    private val leitorBarras = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39)
-            .build()
-    )
-    private val leitorTexto = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val leitorBarras get() = Leitores.barras
+    private val leitorTexto get() = Leitores.texto
 
     private val pedirCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) abrirCamera() else {
@@ -62,6 +58,7 @@ class ScanActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         setContentView(R.layout.activity_scan)
         preview = findViewById(R.id.preview)
         status = findViewById(R.id.status)
@@ -159,7 +156,8 @@ class ScanActivity : AppCompatActivity() {
                 when {
                     t == null -> status.text = ultimoTexto?.let { "Lendo: $it" } ?: "Procurando…"
                     cidade != null && cidade != Distritos.OUTRA && dataLida != null -> achou(t, cidade)
-                    System.currentTimeMillis() - horaTbr > 1500 -> achou(t, cidade) // não achou tudo a tempo
+                    cidade != null && cidade != Distritos.OUTRA && System.currentTimeMillis() - horaTbr > 450 -> achou(t, cidade)
+                    System.currentTimeMillis() - horaTbr > 800 -> achou(t, cidade) // não achou tudo a tempo
                     else -> status.text = "$t\nlendo cidade e data…"
                 }
                 proxy.close()
@@ -173,6 +171,7 @@ class ScanActivity : AppCompatActivity() {
         runOnUiThread {
             setResult(RESULT_OK, Intent().putExtra("tbr", codigo).putExtra("cidade", cidadeLida).putExtra("data", dataLida))
             finish()
+            @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         }
     }
 
@@ -185,7 +184,5 @@ class ScanActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         executor.shutdown()
-        leitorBarras.close()
-        leitorTexto.close()
     }
 }

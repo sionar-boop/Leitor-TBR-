@@ -74,6 +74,7 @@ class MainActivity : AppCompatActivity() {
         }
         carregar()
         Nuvem.limparAntigos(this)
+        Leitores.aquecer(this)
         try { tom = ToneGenerator(AudioManager.STREAM_MUSIC, 100) } catch (_: Exception) {}
 
         // botões de distrito
