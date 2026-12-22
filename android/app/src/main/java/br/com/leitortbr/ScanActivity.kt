@@ -134,8 +134,12 @@ class ScanActivity : AppCompatActivity() {
         // 1º: código de barras (rápido e certeiro)
         leitorBarras.process(img).addOnCompleteListener { tb ->
             if (terminou) { proxy.close(); return@addOnCompleteListener }
-            val porBarras = if (tb.isSuccessful) tb.result.firstNotNullOfOrNull { Tbr.parse(it.rawValue) } else null
-            if (porBarras != null && tbrFinal == null) { tbrFinal = porBarras; horaTbr = System.currentTimeMillis() }
+            // prioridade: quadrado (DataMatrix) > código de barras > texto escrito
+            if (tb.isSuccessful) {
+                val dm = tb.result.filter { it.format == Barcode.FORMAT_DATA_MATRIX }.firstNotNullOfOrNull { Tbr.parse(it.rawValue) }
+                val barras = tb.result.filter { it.format != Barcode.FORMAT_DATA_MATRIX }.firstNotNullOfOrNull { Tbr.parse(it.rawValue) }
+                if (dm != null) definir(dm, 3) else if (barras != null) definir(barras, 2)
+            }
 
             // 2º: texto da etiqueta -> TBR escrito (etiqueta amassada) e a cidade/CEP
             leitorTexto.process(img).addOnCompleteListener { tt ->
@@ -145,7 +149,7 @@ class ScanActivity : AppCompatActivity() {
                         val lido = linhas.firstNotNullOfOrNull { Tbr.parse(it) }
                         if (lido != null) {
                             if (lido == ultimoTexto) vezes++ else { ultimoTexto = lido; vezes = 1 }
-                            if (vezes >= 2) { tbrFinal = lido; horaTbr = System.currentTimeMillis() }
+                            if (vezes >= 2) definir(lido, 1)
                         }
                     }
                     val c = Distritos.identificar(linhas)
@@ -155,6 +159,8 @@ class ScanActivity : AppCompatActivity() {
                 val t = tbrFinal
                 when {
                     t == null -> status.text = ultimoTexto?.let { "Lendo: $it" } ?: "Procurando…"
+                    // sem o quadrado ainda: dá 250 ms de chance para ele aparecer (corre junto com a leitura da cidade/data)
+                    fonte < 3 && System.currentTimeMillis() - horaTbr < 250 -> status.text = "$t\nconferindo…"
                     cidade != null && cidade != Distritos.OUTRA && dataLida != null -> achou(t, cidade)
                     cidade != null && cidade != Distritos.OUTRA && System.currentTimeMillis() - horaTbr > 450 -> achou(t, cidade)
                     System.currentTimeMillis() - horaTbr > 800 -> achou(t, cidade) // não achou tudo a tempo
@@ -163,6 +169,15 @@ class ScanActivity : AppCompatActivity() {
                 proxy.close()
             }
         }
+    }
+
+    private var fonte = 0 // 3 = quadrado, 2 = código de barras, 1 = texto
+
+    /** Guarda o TBR; uma fonte mais confiável substitui a anterior sem reiniciar a contagem. */
+    private fun definir(codigo: String, prioridade: Int) {
+        if (prioridade <= fonte) return
+        if (tbrFinal == null) horaTbr = System.currentTimeMillis()
+        tbrFinal = codigo; fonte = prioridade
     }
 
     private fun achou(codigo: String, cidadeLida: String?) {
