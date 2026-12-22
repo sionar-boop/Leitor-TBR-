@@ -159,7 +159,16 @@
                 android:layout_height="54dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
-                android:text="Limpar distrito"
+                android:text="Limpar"
+                android:textColor="@color/texto" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnQr"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="54dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="▦ QR"
                 android:textColor="@color/texto" />
         </LinearLayout>
 

@@ -77,23 +77,24 @@ class MainActivity : AppCompatActivity() {
         carregar()
         Nuvem.limparAntigos(this)
         Leitores.aquecer(this)
+        Atualizacao.verificar(this)
         try { tom = ToneGenerator(AudioManager.STREAM_MUSIC, 100) } catch (_: Exception) {}
 
         // botões de distrito
-        Distritos.lista.forEach { d ->
+        Distritos.rotas().forEach { nomeRota ->
             val c = Chip(this).apply {
                 id = View.generateViewId()
-                tag = d.nome
+                tag = nomeRota
                 isCheckable = true
                 textSize = 15f
-                isChecked = d.nome == distrito
+                isChecked = nomeRota == distrito
                 val st = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
                 chipBackgroundColor = ColorStateList(st, intArrayOf(getColor(R.color.lima), getColor(R.color.cartao)))
                 setTextColor(ColorStateList(st, intArrayOf(getColor(R.color.verde), getColor(R.color.texto))))
                 checkedIconTint = ColorStateList.valueOf(getColor(R.color.verde))
                 isCheckedIconVisible = true
                 setOnCheckedChangeListener { _, marcado ->
-                    if (marcado) { distrito = d.nome; prefs.edit().putString("distrito", distrito).apply(); atualizar() }
+                    if (marcado) { distrito = nomeRota; prefs.edit().putString("distrito", distrito).apply(); atualizar() }
                 }
             }
             chips.addView(c)
@@ -108,6 +109,15 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnLer).setOnClickListener { abrirLeitor() }
         findViewById<MaterialButton>(R.id.btnCopiar).setOnClickListener { copiar() }
         findViewById<MaterialButton>(R.id.btnEnviar).setOnClickListener { enviar() }
+        findViewById<MaterialButton>(R.id.btnQr).setOnClickListener {
+            val l = doDistrito()
+            if (l.isEmpty()) { msg.text = "A lista de $distrito está vazia."; return@setOnClickListener }
+            // QR direto da lista do bipador: não vai para Enviados
+            startActivity(Intent(this, QrActivity::class.java)
+                .putExtra("tbrs", l.map { it.codigo }.toTypedArray())
+                .putExtra("hojes", l.map { it.hoje }.toBooleanArray())
+                .putExtra("quem", l.map { perfil }.toTypedArray()))
+        }
         findViewById<MaterialButton>(R.id.btnEnviados).setOnClickListener {
             startActivity(Intent(this, EnviadosActivity::class.java).putExtra("distrito", distrito))
         }
@@ -156,7 +166,7 @@ class MainActivity : AppCompatActivity() {
             msg.text = "⚠️ $codigo já foi bipado (${it.distrito})."
             return
         }
-        val errado = cidadeLida != null && cidadeLida != distrito
+        val errado = distrito != Distritos.DEVOLUCAO && cidadeLida != null && cidadeLida != distrito
         val novo = Item(codigo, distrito, cidadeLida, errado, data)
         itens.add(novo)
         salvar(); atualizar()
@@ -222,7 +232,8 @@ class MainActivity : AppCompatActivity() {
             val c = chips.getChildAt(i) as Chip
             val nome = c.tag as String
             val n = itens.count { it.distrito == nome }
-            c.text = if (n > 0) "$nome ($n)" else nome
+            val rot = if (nome == Distritos.DEVOLUCAO) "↩ $nome" else nome
+            c.text = if (n > 0) "$rot ($n)" else rot
         }
         if (::adaptador.isInitialized) adaptador.notifyDataSetChanged()
     }
@@ -271,7 +282,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun carregar() {
-        distrito = prefs.getString("distrito", null)?.takeIf { n -> Distritos.lista.any { it.nome == n } } ?: distrito
+        distrito = prefs.getString("distrito", null)?.takeIf { n -> n in Distritos.rotas() } ?: distrito
         var txt = prefs.getString("itens_$perfil", null)
         if (txt == null && prefs.contains("itens")) { // lista antiga, de antes dos perfis
             txt = prefs.getString("itens", null); prefs.edit().remove("itens").apply()

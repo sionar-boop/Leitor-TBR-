@@ -89,6 +89,40 @@ object Nuvem {
         }, { fim(null, it) })
     }
 
+    private fun ler(d: com.google.firebase.firestore.DocumentSnapshot): Bipe? = try {
+        Bipe(d.getString("tbr")!!, d.getString("distrito")!!, d.getString("dia")!!,
+            d.getLong("hora") ?: 0L, d.getString("perfil") ?: "?", d.getBoolean("hoje") ?: false)
+    } catch (_: Exception) { null }
+
+    /** Procura um TBR em todo o histórico (30 dias). */
+    fun pesquisar(ctx: Context, tbr: String, fim: (List<Bipe>?, String?) -> Unit) {
+        if (!online(ctx)) { fim(locais(ctx).filter { it.tbr == tbr }.sortedBy { it.hora }, null); return }
+        logar({
+            FirebaseFirestore.getInstance().collection(COLECAO).whereEqualTo("tbr", tbr).get()
+                .addOnSuccessListener { r -> fim(r.documents.mapNotNull { ler(it) }.sortedBy { it.hora }, null) }
+                .addOnFailureListener { fim(null, it.message) }
+        }, { fim(null, it) })
+    }
+
+    /** Apaga um TBR enviado (de todos que biparam ele naquele dia e rota). */
+    fun apagar(ctx: Context, b: Bipe, fim: (Boolean, String?) -> Unit) {
+        if (!online(ctx)) {
+            salvarLocais(ctx, locais(ctx).filterNot { it.tbr == b.tbr && it.dia == b.dia && it.distrito == b.distrito })
+            fim(true, null); return
+        }
+        logar({
+            val db = FirebaseFirestore.getInstance()
+            db.collection(COLECAO).whereEqualTo("tbr", b.tbr).get()
+                .addOnSuccessListener { r ->
+                    val alvo = r.documents.filter { it.getString("dia") == b.dia && it.getString("distrito") == b.distrito }
+                    if (alvo.isEmpty()) { fim(true, null); return@addOnSuccessListener }
+                    val lote = db.batch(); alvo.forEach { lote.delete(it.reference) }
+                    lote.commit().addOnSuccessListener { fim(true, null) }.addOnFailureListener { fim(false, it.message) }
+                }
+                .addOnFailureListener { fim(false, it.message) }
+        }, { fim(false, it) })
+    }
+
     /** Apaga o que tem mais de 30 dias. */
     fun limparAntigos(ctx: Context) {
         val limite = System.currentTimeMillis() - TRINTA_DIAS

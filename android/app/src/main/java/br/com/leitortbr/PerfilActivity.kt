@@ -26,6 +26,7 @@ class PerfilActivity : AppCompatActivity() {
         }
         setContentView(caixa)
         montar()
+        Atualizacao.verificar(this)
     }
 
     private fun montar() {
@@ -53,6 +54,10 @@ class PerfilActivity : AppCompatActivity() {
             setTextColor(getColor(R.color.texto))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(28) }
             setOnClickListener { editar() }
+        })
+        caixa.addView(TextView(this).apply {
+            text = "versão ${Atualizacao.versaoAtual(this@PerfilActivity)}"
+            textSize = 13f; setTextColor(getColor(R.color.apagado)); setPadding(0, dp(16), 0, 0)
         })
     }
 

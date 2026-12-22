@@ -16,6 +16,10 @@ object Distritos {
     )
 
     const val OUTRA = "Outra cidade"
+    const val DEVOLUCAO = "Devoluções"
+
+    /** Rotas que aparecem nos botões: os distritos e, por último, as devoluções. */
+    fun rotas(): List<String> = lista.map { it.nome } + DEVOLUCAO
 
     private val rxCep = Regex("""(?<!\d)(3\d{4})[-.\s]?(\d{3})(?!\d)""")
 
