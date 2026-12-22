@@ -38,7 +38,7 @@
             android:gravity="center"
             android:shadowColor="#000000"
             android:shadowRadius="6"
-            android:text="Aponte para a etiqueta inteira (TBR e endereço)"
+            android:text="Aponte para a etiqueta (código de barras ou quadrado do TBR + endereço)"
             android:textColor="#FFFFFF"
             android:textSize="17sp"
             android:textStyle="bold" />

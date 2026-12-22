@@ -11,7 +11,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 /** Leitores do Google criados uma vez e reaproveitados, para a câmera abrir e ler mais rápido. */
 object Leitores {
     val barras by lazy {
-        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_CODE_128).build())
+        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_CODE_128, Barcode.FORMAT_DATA_MATRIX).build())
     }
     val texto by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
