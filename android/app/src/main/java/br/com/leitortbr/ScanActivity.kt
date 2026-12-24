@@ -184,7 +184,7 @@ class ScanActivity : AppCompatActivity() {
         if (terminou) return
         terminou = true
         runOnUiThread {
-            setResult(RESULT_OK, Intent().putExtra("tbr", codigo).putExtra("cidade", cidadeLida).putExtra("data", dataLida))
+            setResult(RESULT_OK, Intent().putExtra("tbr", codigo).putExtra("cidade", cidadeLida).putExtra("data", dataLida).putExtra("fonte", fonte))
             finish()
             @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         }

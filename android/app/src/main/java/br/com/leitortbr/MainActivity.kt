@@ -33,7 +33,10 @@ class MainActivity : AppCompatActivity() {
 
     /** Um código lido. cidadeLida = o que estava na etiqueta; pendente = cidade não bate, falta verificar. */
     data class Item(val codigo: String, val distrito: String, val cidadeLida: String?, var pendente: Boolean,
-                    val data: String? = null, val hora: Long = System.currentTimeMillis()) {
+                    val data: String? = null, val hora: Long = System.currentTimeMillis(),
+                    val fonte: Int = 0) { // 3 quadrado, 2 código de barras, 1 texto, 0 desconhecido
+        val porTexto get() = fonte == 1
+        val origem get() = when (fonte) { 3 -> "quadrado"; 2 -> "código de barras"; 1 -> "texto"; else -> null }
         /** amarelo: data da etiqueta é a do dia do bipe ou já passou */
         val hoje get() = DataEtiqueta.hojeOuPassou(data, hora)
         val doDia get() = data != null && DataEtiqueta.ehHoje(data) && Nuvem.diaDe(hora) == Nuvem.diaDe(System.currentTimeMillis())
@@ -54,7 +57,7 @@ class MainActivity : AppCompatActivity() {
 
     private val ler = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val codigo = r.data?.getStringExtra("tbr")
-        if (r.resultCode == RESULT_OK && codigo != null) receber(codigo, r.data?.getStringExtra("cidade"), r.data?.getStringExtra("data"))
+        if (r.resultCode == RESULT_OK && codigo != null) receber(codigo, r.data?.getStringExtra("cidade"), r.data?.getStringExtra("data"), r.data?.getIntExtra("fonte", 0) ?: 0)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -160,17 +163,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun doDistrito() = itens.filter { it.distrito == distrito }
 
-    private fun receber(codigo: String, cidadeLida: String?, data: String?) {
+    private fun receber(codigo: String, cidadeLida: String?, data: String?, fonte: Int) {
         itens.firstOrNull { it.codigo == codigo }?.let {
             som(Som.REPETIDO)
             msg.text = "⚠️ $codigo já foi bipado (${it.distrito})."
             return
         }
         val errado = distrito != Distritos.DEVOLUCAO && cidadeLida != null && cidadeLida != distrito
-        val novo = Item(codigo, distrito, cidadeLida, errado, data)
+        val porTexto = fonte == 1 // só o número escrito foi lido: menos confiável
+        val novo = Item(codigo, distrito, cidadeLida, errado || porTexto, data, fonte = fonte)
         itens.add(novo)
         salvar(); atualizar()
         when {
+            porTexto -> {
+                som(Som.ERRADO)
+                msg.text = "❗ $codigo foi lido só pelo texto (sem quadrado nem código de barras). Confira: ✕ apaga, ✓ mantém."
+            }
             errado -> {
                 som(Som.ERRADO)
                 msg.text = "❗ $codigo é de $cidadeLida, não de $distrito. Confira: ✕ apaga, ✓ mantém."
@@ -276,7 +284,7 @@ class MainActivity : AppCompatActivity() {
         val a = JSONArray()
         itens.forEach {
             a.put(JSONObject().put("c", it.codigo).put("d", it.distrito).put("l", it.cidadeLida ?: JSONObject.NULL)
-                .put("p", it.pendente).put("dt", it.data ?: JSONObject.NULL).put("h", it.hora))
+                .put("p", it.pendente).put("dt", it.data ?: JSONObject.NULL).put("h", it.hora).put("f", it.fonte))
         }
         prefs.edit().putString("itens_$perfil", a.toString()).apply()
     }
@@ -292,7 +300,7 @@ class MainActivity : AppCompatActivity() {
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
                 itens.add(Item(o.getString("c"), o.getString("d"), if (o.isNull("l")) null else o.getString("l"), o.optBoolean("p"),
-                    if (o.isNull("dt") || !o.has("dt")) null else o.getString("dt"), o.optLong("h", System.currentTimeMillis())))
+                    if (o.isNull("dt") || !o.has("dt")) null else o.getString("dt"), o.optLong("h", System.currentTimeMillis()), o.optInt("f", 0)))
             }
         } else {
             // lista da versão anterior (sem distritos) vai para o distrito atual
@@ -330,14 +338,17 @@ class MainActivity : AppCompatActivity() {
             })
             h.linha.setBackgroundColor(if (it.pendente) Color.parseColor("#3A1414") else Color.TRANSPARENT)
             val info = when {
+                it.pendente && it.porTexto -> "lido pelo texto — confira o número" +
+                    if (it.cidadeLida != null && it.cidadeLida != it.distrito) " · etiqueta: ${it.cidadeLida}" else ""
                 it.pendente -> "Etiqueta: ${it.cidadeLida} — confira"
                 it.cidadeLida != null && it.cidadeLida != it.distrito -> "Etiqueta: ${it.cidadeLida} — mantido"
                 it.hoje -> if (it.doDia) "📅 data de hoje (${it.data})" else "📅 data já passou (${it.data})"
                 it.cidadeLida == null -> "cidade não lida"
                 else -> null
             }
-            h.info.visibility = if (info == null) View.GONE else View.VISIBLE
-            h.info.text = info
+            val texto = listOfNotNull(info, it.origem?.let { o -> "lido: $o" }).joinToString(" · ").ifEmpty { null }
+            h.info.visibility = if (texto == null) View.GONE else View.VISIBLE
+            h.info.text = texto
             h.x.visibility = if (it.pendente) View.VISIBLE else View.GONE
             h.ok.visibility = if (it.pendente) View.VISIBLE else View.GONE
             h.x.setOnClickListener { _ ->
