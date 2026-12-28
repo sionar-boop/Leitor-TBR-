@@ -64,7 +64,7 @@ class AlarmeActivity : AppCompatActivity() {
                 finish()
             }
         }
-        if (tipo in 0..3) raiz.addView(botao("✅ Bati o ponto", "#FF9900", "#232F3E", AlarmeService.ACAO_BATI))
+        if (tipo in 0..3) raiz.addView(botao("✅ Bater o ponto", "#FF9900", "#232F3E", AlarmeService.ACAO_BATI))
         raiz.addView(botao("Adiar 5 minutos", "#37475A", "#FFFFFF", AlarmeService.ACAO_ADIAR))
         raiz.addView(botao("Parar", "#555555", "#FFFFFF", AlarmeService.ACAO_PARAR))
         setContentView(raiz)

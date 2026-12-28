@@ -39,8 +39,12 @@ class AlarmeService : Service() {
             ACAO_PARAR -> parar()
             ACAO_BATI -> {
                 val p = Ponto.perfilDoPonto(this)
-                if (p != null && t in 0..3) Ponto.marcar(this, p, t, System.currentTimeMillis())
-                parar()
+                if (p != null && t in 0..3) {
+                    val agora = System.currentTimeMillis()
+                    Ponto.marcar(this, p, t, agora)
+                    parar()
+                    confirmar(t, agora)
+                } else parar()
             }
             ACAO_ADIAR -> { Ponto.adiar(this, t, 5, intent.getStringExtra("texto")); parar() }
             else -> { tipo = t; texto = intent?.getStringExtra("texto"); tocar() }
@@ -73,7 +77,7 @@ class AlarmeService : Service() {
             .setFullScreenIntent(tela, true)
             .setContentIntent(tela)
             .setOngoing(true)
-            .addAction(0, "✅ Bati o ponto", pi(ACAO_BATI, 1))
+            .apply { if (tipo in 0..3) addAction(0, "✅ Bater o ponto", pi(ACAO_BATI, 1)) }
             .addAction(0, "Adiar 5 min", pi(ACAO_ADIAR, 2))
             .addAction(0, "Parar", pi(ACAO_PARAR, 3))
             .build()
@@ -128,6 +132,23 @@ class AlarmeService : Service() {
         sendBroadcast(Intent(FECHAR).setPackage(packageName))
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /** Aviso rápido de que o ponto foi marcado e qual é o próximo alarme. */
+    private fun confirmar(t: Int, quando: Long) {
+        try {
+            val hh = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+            val p = Ponto.perfilDoPonto(this) ?: return
+            val prox = Ponto.planejado(Ponto.marcas(this, p)).entries.firstOrNull { it.value > System.currentTimeMillis() }
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(NotificationChannel("ponto_ok", "Ponto marcado", NotificationManager.IMPORTANCE_DEFAULT))
+            val abrir = PendingIntent.getActivity(this, 301, Intent(this, PontoActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            nm.notify(2, NotificationCompat.Builder(this, "ponto_ok")
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("✅ Ponto marcado: ${Ponto.nomes[t]} às ${hh.format(java.util.Date(quando))}")
+                .setContentText(prox?.let { "Próximo alarme: ${hh.format(java.util.Date(it.value))} — ${Ponto.nomes[it.key]}" } ?: "Dia fechado. Bom descanso!")
+                .setContentIntent(abrir).setAutoCancel(true).build())
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() { super.onDestroy(); player?.release(); vibrador?.cancel() }
