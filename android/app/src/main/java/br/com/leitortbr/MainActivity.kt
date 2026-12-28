@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
         Nuvem.limparAntigos(this)
         Leitores.aquecer(this)
         Atualizacao.verificar(this)
+        Ponto.replanejar(this)
         try { tom = ToneGenerator(AudioManager.STREAM_MUSIC, 100) } catch (_: Exception) {}
 
         // botões de distrito
@@ -112,6 +113,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnLer).setOnClickListener { abrirLeitor() }
         findViewById<MaterialButton>(R.id.btnCopiar).setOnClickListener { copiar() }
         findViewById<MaterialButton>(R.id.btnEnviar).setOnClickListener { enviar() }
+        findViewById<MaterialButton>(R.id.btnPonto).setOnClickListener { startActivity(Intent(this, PontoActivity::class.java)) }
         findViewById<MaterialButton>(R.id.btnQr).setOnClickListener {
             val l = doDistrito()
             if (l.isEmpty()) { msg.text = "A lista de $distrito está vazia."; return@setOnClickListener }
