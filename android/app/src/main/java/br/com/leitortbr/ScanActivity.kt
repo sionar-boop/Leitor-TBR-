@@ -64,6 +64,7 @@ class ScanActivity : AppCompatActivity() {
         status = findViewById(R.id.status)
         executor = Executors.newSingleThreadExecutor()
 
+        if (soTexto) findViewById<TextView>(R.id.dica).text = "🔤 Modo texto: aponte para o número TBR escrito"
         findViewById<TextView>(R.id.topo).text =
             "${intent.getStringExtra("distrito") ?: ""} · ${intent.getIntExtra("total", 0)} TBR"
         findViewById<MaterialButton>(R.id.btnCancelar).setOnClickListener { finish() }
@@ -138,14 +139,14 @@ class ScanActivity : AppCompatActivity() {
             if (tb.isSuccessful) {
                 val dm = tb.result.filter { it.format == Barcode.FORMAT_DATA_MATRIX }.firstNotNullOfOrNull { Tbr.parse(it.rawValue) }
                 val barras = tb.result.filter { it.format != Barcode.FORMAT_DATA_MATRIX }.firstNotNullOfOrNull { Tbr.parse(it.rawValue) }
-                if (dm != null) definir(dm, 3) else if (barras != null) definir(barras, 2)
+                if (!soTexto) { if (dm != null) definir(dm, 3) else if (barras != null) definir(barras, 2) }
             }
 
             // 2º: texto da etiqueta -> TBR escrito (etiqueta amassada) e a cidade/CEP
             leitorTexto.process(img).addOnCompleteListener { tt ->
                 if (tt.isSuccessful && !terminou) {
                     val linhas = tt.result.textBlocks.flatMap { it.lines }.map { it.text }
-                    if (tbrFinal == null) {
+                    if (soTexto && tbrFinal == null) { // número escrito só no botão "Ler texto"
                         val lido = linhas.firstNotNullOfOrNull { Tbr.parse(it) }
                         if (lido != null) {
                             if (lido == ultimoTexto) vezes++ else { ultimoTexto = lido; vezes = 1 }
@@ -170,6 +171,9 @@ class ScanActivity : AppCompatActivity() {
             }
         }
     }
+
+    /** true = botão "Ler texto": lê só o número escrito. false = normal: só quadrado/código de barras. */
+    private val soTexto by lazy { intent.getBooleanExtra("soTexto", false) }
 
     private var fonte = 0 // 3 = quadrado, 2 = código de barras, 1 = texto
 

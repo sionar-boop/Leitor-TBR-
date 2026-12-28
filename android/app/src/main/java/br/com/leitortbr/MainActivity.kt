@@ -115,6 +115,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnLer).setOnClickListener { abrirLeitor() }
         findViewById<MaterialButton>(R.id.btnCopiar).setOnClickListener { copiar() }
         findViewById<MaterialButton>(R.id.btnEnviar).setOnClickListener { enviar() }
+        findViewById<MaterialButton>(R.id.btnTexto).setOnClickListener { abrirLeitor(soTexto = true) }
         findViewById<MaterialButton>(R.id.btnPonto).setOnClickListener { startActivity(Intent(this, PontoActivity::class.java)) }
         findViewById<MaterialButton>(R.id.btnQr).setOnClickListener {
             val l = doDistrito()
@@ -148,10 +149,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var abrindo = false
-    private fun abrirLeitor() {
+    private fun abrirLeitor(soTexto: Boolean = false) {
         if (abrindo) return
         abrindo = true
-        ler.launch(Intent(this, ScanActivity::class.java).putExtra("total", doDistrito().size).putExtra("distrito", distrito))
+        ler.launch(Intent(this, ScanActivity::class.java).putExtra("total", doDistrito().size).putExtra("distrito", distrito)
+            .putExtra("soTexto", soTexto))
     }
 
     override fun onResume() { super.onResume(); abrindo = false }
