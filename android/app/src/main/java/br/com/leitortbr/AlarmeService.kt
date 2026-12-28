@@ -28,6 +28,7 @@ class AlarmeService : Service() {
     private var vibrador: Vibrator? = null
     private var volumeAntigo = -1
     private var tipo = Ponto.SAIDA
+    private var texto: String? = null
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -41,14 +42,14 @@ class AlarmeService : Service() {
                 if (p != null && t in 0..3) Ponto.marcar(this, p, t, System.currentTimeMillis())
                 parar()
             }
-            ACAO_ADIAR -> { Ponto.adiar(this, t, 5); parar() }
-            else -> { tipo = t; tocar() }
+            ACAO_ADIAR -> { Ponto.adiar(this, t, 5, intent.getStringExtra("texto")); parar() }
+            else -> { tipo = t; texto = intent?.getStringExtra("texto"); tocar() }
         }
         return START_NOT_STICKY
     }
 
     private fun pi(acao: String, req: Int) = PendingIntent.getService(
-        this, req, Intent(this, AlarmeService::class.java).setAction(acao).putExtra("tipo", tipo),
+        this, req, Intent(this, AlarmeService::class.java).setAction(acao).putExtra("tipo", tipo).putExtra("texto", texto),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
@@ -58,13 +59,13 @@ class AlarmeService : Service() {
             setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
         val tela = PendingIntent.getActivity(
-            this, 300, Intent(this, AlarmeActivity::class.java).putExtra("tipo", tipo)
+            this, 300, Intent(this, AlarmeActivity::class.java).putExtra("tipo", tipo).putExtra("texto", texto)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("⏰ " + Ponto.titulo(tipo))
+            .setContentTitle("⏰ " + (texto ?: Ponto.titulo(tipo)))
             .setContentText("Toque para abrir")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -109,7 +110,7 @@ class AlarmeService : Service() {
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
         } catch (_: Exception) {}
 
-        try { startActivity(Intent(this, AlarmeActivity::class.java).putExtra("tipo", tipo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        try { startActivity(Intent(this, AlarmeActivity::class.java).putExtra("tipo", tipo).putExtra("texto", texto).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
 
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ parar() }, 3 * 60_000L)

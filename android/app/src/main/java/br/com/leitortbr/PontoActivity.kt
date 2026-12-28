@@ -1,6 +1,7 @@
 package br.com.leitortbr
 
 import android.Manifest
+import android.app.DatePickerDialog
 import android.app.NotificationManager
 import android.app.TimePickerDialog
 import android.content.Context
@@ -16,6 +17,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -103,6 +105,58 @@ class PontoActivity : AppCompatActivity() {
             caixa.addView(texto("Toque em \"Bater agora\" na Entrada para ligar os alarmes do dia.", 15f, getColor(R.color.texto), topo = 18))
         }
 
+        // avisos de horário (todos veem; o Guilherme cria)
+        caixa.addView(texto("📢 Avisos de horário", 16f, Color.WHITE, true, 24))
+        val boxAvisos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        caixa.addView(boxAvisos)
+        boxAvisos.addView(texto("Carregando…", 14f, getColor(R.color.apagado), topo = 4))
+        Equipe.buscarAvisos(this) { l, erro ->
+            if (isFinishing) return@buscarAvisos
+            boxAvisos.removeAllViews()
+            when {
+                l == null -> boxAvisos.addView(texto("Não consegui buscar: ${erro ?: "erro"}", 14f, getColor(R.color.apagado), topo = 4))
+                l.isEmpty() -> boxAvisos.addView(texto("Nenhum aviso para os próximos dias.", 14f, getColor(R.color.apagado), topo = 4))
+                else -> l.forEach { a ->
+                    val t = texto("🗓 ${a.diaBonito()} — entrar às ${a.entrada}  ·  🔔 ${a.lembrete}" +
+                        (if (a.msg.isNotBlank()) "\n${a.msg}" else "") + "\npor ${a.autor}", 16f, getColor(R.color.texto), topo = 8)
+                    if (Perfis.ehAdmin(this)) t.setOnLongClickListener {
+                        AlertDialog.Builder(this).setMessage("Apagar o aviso do dia ${a.diaBonito()}?")
+                            .setPositiveButton("Apagar") { _, _ -> Equipe.apagarAviso(this, a) { _, _ -> montar() } }
+                            .setNegativeButton("Cancelar", null).show(); true
+                    }
+                    boxAvisos.addView(t)
+                }
+            }
+        }
+        if (Perfis.ehAdmin(this)) {
+            caixa.addView(botao("➕ Criar aviso de horário", Color.parseColor("#FF9900"), Color.parseColor("#232F3E")) { criarAviso() })
+            caixa.addView(texto("Segure um aviso para apagar.", 12f, getColor(R.color.apagado), topo = 4))
+
+            // painel da equipe: quem já bateu o ponto hoje
+            caixa.addView(texto("👥 Equipe hoje", 16f, Color.WHITE, true, 24))
+            val boxEquipe = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            caixa.addView(boxEquipe)
+            boxEquipe.addView(texto("Carregando…", 14f, getColor(R.color.apagado), topo = 4))
+            Equipe.buscarPontos(this, Ponto.dia()) { mapa, erro ->
+                if (isFinishing) return@buscarPontos
+                boxEquipe.removeAllViews()
+                if (mapa == null) { boxEquipe.addView(texto("Não consegui buscar: ${erro ?: "erro"}", 14f, getColor(R.color.apagado), topo = 4)); return@buscarPontos }
+                val nomes = (Perfis.nomes(this) + mapa.keys).distinct()
+                nomes.forEach { n ->
+                    val p = mapa[n]
+                    if (p == null || p[0] == 0L) {
+                        if (n != "Outro" || p != null) boxEquipe.addView(texto("⏳ $n — ainda não bateu a entrada", 16f, Color.parseColor("#FF8A80"), topo = 8))
+                    } else {
+                        val partes = listOfNotNull("entrada ${hhmm(p[0])}",
+                            p[1].takeIf { it != 0L }?.let { "almoço ${hhmm(it)}" },
+                            p[2].takeIf { it != 0L }?.let { "volta ${hhmm(it)}" },
+                            p[3].takeIf { it != 0L }?.let { "saída ${hhmm(it)}" })
+                        boxEquipe.addView(texto("✅ $n — " + partes.joinToString(" · "), 16f, getColor(R.color.lima), topo = 8))
+                    }
+                }
+            }
+        }
+
         // checagens que fazem o alarme tocar com o app fechado
         caixa.addView(texto("Para o alarme tocar com o app fechado", 16f, Color.WHITE, true, 24))
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -136,6 +190,36 @@ class PontoActivity : AppCompatActivity() {
                 .setPositiveButton("Zerar") { _, _ -> Ponto.zerar(this, perfil); montar() }
                 .setNegativeButton("Cancelar", null).show()
         })
+    }
+
+    /** Guilherme escolhe o dia, o horário de entrar, a hora do lembrete e uma mensagem. */
+    private fun criarAviso() {
+        val amanha = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, 1) }
+        DatePickerDialog(this, { _, a, mes, d ->
+            val dia = "%04d-%02d-%02d".format(a, mes + 1, d)
+            TimePickerDialog(this, { _, h, min ->
+                val entrada = "%02d:%02d".format(h, min)
+                val lemb = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, min); add(Calendar.MINUTE, -60) }
+                AlertDialog.Builder(this).setMessage("Entrada às $entrada.\nAgora escolha a hora em que o alarme vai lembrar todo mundo.")
+                    .setPositiveButton("Escolher") { _, _ ->
+                        TimePickerDialog(this, { _, h2, m2 ->
+                            val lembrete = "%02d:%02d".format(h2, m2)
+                            val campo = EditText(this).apply { hint = "Mensagem (opcional)" }
+                            AlertDialog.Builder(this).setTitle("Mensagem do aviso").setView(campo)
+                                .setPositiveButton("Salvar") { _, _ ->
+                                    val av = Aviso(dia, entrada, lembrete, campo.text.toString().trim(), perfil)
+                                    Equipe.salvarAviso(this, av) { ok, erro ->
+                                        AlertDialog.Builder(this).setMessage(
+                                            if (ok) "Aviso salvo! O alarme vai tocar às $lembrete do dia ${av.diaBonito()} no celular de todos (pode levar até 1 hora para chegar em quem está com o app fechado)."
+                                            else "Não consegui salvar: ${erro ?: "erro"}"
+                                        ).setPositiveButton("OK", null).show()
+                                        montar()
+                                    }
+                                }.setNegativeButton("Cancelar", null).show()
+                        }, lemb.get(Calendar.HOUR_OF_DAY), lemb.get(Calendar.MINUTE), true).show()
+                    }.setNegativeButton("Cancelar", null).show()
+            }, 7, 0, true).show()
+        }, amanha.get(Calendar.YEAR), amanha.get(Calendar.MONTH), amanha.get(Calendar.DAY_OF_MONTH)).show()
     }
 
     private fun editar(i: Int) {

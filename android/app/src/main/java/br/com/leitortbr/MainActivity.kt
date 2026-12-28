@@ -82,6 +82,8 @@ class MainActivity : AppCompatActivity() {
         Leitores.aquecer(this)
         Atualizacao.verificar(this)
         Ponto.replanejar(this)
+        Equipe.ligarSincronizacao(this)
+        Equipe.buscarAvisos(this) { _, _ -> }
         try { tom = ToneGenerator(AudioManager.STREAM_MUSIC, 100) } catch (_: Exception) {}
 
         // botões de distrito

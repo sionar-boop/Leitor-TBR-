@@ -17,6 +17,7 @@ object Ponto {
     const val VOLTA_ALMOCO = 2
     const val SAIDA = 3
     const val TESTE = 9
+    const val AVISO = 10
     val nomes = listOf("Entrada", "Saída para o almoço", "Volta do almoço", "Saída")
 
     private const val H = 3_600_000L
@@ -40,6 +41,7 @@ object Ponto {
         val a = JSONArray(); m.forEach { a.put(it) }
         prefs(ctx).edit().putString("p_${perfil}_${dia()}", a.toString()).putString("perfilPonto", perfil).apply()
         replanejar(ctx)
+        Equipe.enviarPonto(ctx, perfil, dia(), m)
     }
 
     fun zerar(ctx: Context, perfil: String) {
@@ -77,34 +79,36 @@ object Ponto {
         }
     }
 
-    private fun acao(ctx: Context, tipo: Int) = PendingIntent.getBroadcast(
-        ctx, 100 + tipo, Intent(ctx, AlarmeReceiver::class.java).putExtra("tipo", tipo),
+    private fun acao(ctx: Context, tipo: Int, texto: String? = null, req: Int = 100 + tipo) = PendingIntent.getBroadcast(
+        ctx, req, Intent(ctx, AlarmeReceiver::class.java).putExtra("tipo", tipo).putExtra("texto", texto),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    fun agendar(ctx: Context, tipo: Int, quando: Long) {
+    fun agendar(ctx: Context, tipo: Int, quando: Long, texto: String? = null, req: Int = 100 + tipo) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val mostrar = PendingIntent.getActivity(
             ctx, 200, Intent(ctx, PontoActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         try {
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(quando, mostrar), acao(ctx, tipo))
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(quando, mostrar), acao(ctx, tipo, texto, req))
         } catch (_: SecurityException) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, acao(ctx, tipo))
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, acao(ctx, tipo, texto, req))
         }
     }
 
-    fun cancelar(ctx: Context, tipo: Int) {
-        (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(acao(ctx, tipo))
+    fun cancelar(ctx: Context, tipo: Int, req: Int = 100 + tipo) {
+        (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(acao(ctx, tipo, null, req))
     }
 
-    fun adiar(ctx: Context, tipo: Int, minutos: Int) = agendar(ctx, tipo, System.currentTimeMillis() + minutos * 60_000L)
+    fun adiar(ctx: Context, tipo: Int, minutos: Int, texto: String? = null) =
+        agendar(ctx, tipo, System.currentTimeMillis() + minutos * 60_000L, texto, if (tipo == AVISO) 499 else 100 + tipo)
 
     fun titulo(tipo: Int) = when (tipo) {
         SAIDA_ALMOCO -> "Bater o ponto: saída para o almoço"
         VOLTA_ALMOCO -> "Bater o ponto: volta do almoço"
         SAIDA -> "Bater o ponto: SAÍDA"
         TESTE -> "Teste do alarme do ponto"
+        AVISO -> "Aviso do horário de serviço"
         else -> "Bater o ponto"
     }
 }

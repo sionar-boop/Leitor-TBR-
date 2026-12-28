@@ -12,6 +12,6 @@ class AlarmeReceiver : BroadcastReceiver() {
             Ponto.replanejar(ctx); return
         }
         val tipo = intent.getIntExtra("tipo", Ponto.SAIDA)
-        ContextCompat.startForegroundService(ctx, Intent(ctx, AlarmeService::class.java).putExtra("tipo", tipo))
+        ContextCompat.startForegroundService(ctx, Intent(ctx, AlarmeService::class.java).putExtra("tipo", tipo).putExtra("texto", intent.getStringExtra("texto")))
     }
 }

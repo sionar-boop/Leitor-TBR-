@@ -34,7 +34,7 @@ object Nuvem {
         FirebaseApp.initializeApp(ctx) != null
     } catch (_: Exception) { false }
 
-    private fun logar(ok: () -> Unit, erro: (String) -> Unit) {
+    fun logar(ok: () -> Unit, erro: (String) -> Unit) {
         val auth = FirebaseAuth.getInstance()
         if (auth.currentUser != null) { ok(); return }
         auth.signInAnonymously()

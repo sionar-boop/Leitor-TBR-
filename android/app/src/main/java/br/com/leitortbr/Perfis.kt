@@ -14,6 +14,9 @@ object Perfis {
         p(ctx).edit().putString("perfil$i", nome.trim().ifEmpty { padrao[i] }).apply()
     }
 
+    /** O primeiro perfil (Guilherme) vê a equipe e cria os avisos de horário. */
+    fun ehAdmin(ctx: Context) = atual(ctx) == nomes(ctx)[0]
+
     fun atual(ctx: Context): String = p(ctx).getString("perfilAtual", null) ?: nomes(ctx)[0]
     fun escolher(ctx: Context, nome: String) { p(ctx).edit().putString("perfilAtual", nome).apply() }
 }

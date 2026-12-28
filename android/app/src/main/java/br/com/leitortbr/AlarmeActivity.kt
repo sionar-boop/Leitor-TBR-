@@ -24,6 +24,7 @@ import java.util.Locale
 class AlarmeActivity : AppCompatActivity() {
 
     private var tipo = Ponto.SAIDA
+    private var texto: String? = null
     private val fechar = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) { finish() }
     }
@@ -39,6 +40,7 @@ class AlarmeActivity : AppCompatActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         tipo = intent.getIntExtra("tipo", Ponto.SAIDA)
+        texto = intent.getStringExtra("texto")
 
         val raiz = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -50,7 +52,7 @@ class AlarmeActivity : AppCompatActivity() {
             setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
         })
         raiz.addView(TextView(this).apply {
-            text = Ponto.titulo(tipo); textSize = 24f; setTextColor(Color.parseColor("#FF9900"))
+            text = texto ?: Ponto.titulo(tipo); textSize = 24f; setTextColor(Color.parseColor("#FF9900"))
             gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(32))
         })
         fun botao(t: String, cor: String, txt: String, acao: String) = MaterialButton(this).apply {
@@ -58,7 +60,7 @@ class AlarmeActivity : AppCompatActivity() {
             backgroundTintList = ColorStateList.valueOf(Color.parseColor(cor)); cornerRadius = dp(16)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(72)).apply { topMargin = dp(12) }
             setOnClickListener {
-                startService(Intent(this@AlarmeActivity, AlarmeService::class.java).setAction(acao).putExtra("tipo", tipo))
+                startService(Intent(this@AlarmeActivity, AlarmeService::class.java).setAction(acao).putExtra("tipo", tipo).putExtra("texto", texto))
                 finish()
             }
         }
