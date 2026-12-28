@@ -124,6 +124,8 @@ class ScanActivity : AppCompatActivity() {
     private var tbrFinal: String? = null
     private var cidade: String? = null
     private var dataLida: String? = null
+    private var dataCand: String? = null
+    private var dataVezes = 0
     private var horaTbr = 0L
 
     @androidx.annotation.OptIn(ExperimentalGetImage::class)
@@ -155,7 +157,11 @@ class ScanActivity : AppCompatActivity() {
                     }
                     val c = Distritos.identificar(linhas)
                     if (c != null && (cidade == null || cidade == Distritos.OUTRA)) cidade = c
-                    if (dataLida == null) dataLida = DataEtiqueta.ler(linhas)
+                    // data: só vale quando a mesma data é lida 2 vezes seguidas
+                    if (dataLida == null) DataEtiqueta.ler(linhas)?.let { d ->
+                        if (d == dataCand) dataVezes++ else { dataCand = d; dataVezes = 1 }
+                        if (dataVezes >= 2) dataLida = d
+                    }
                 }
                 val t = tbrFinal
                 when {
@@ -163,7 +169,7 @@ class ScanActivity : AppCompatActivity() {
                     // sem o quadrado ainda: dá 250 ms de chance para ele aparecer (corre junto com a leitura da cidade/data)
                     fonte < 3 && System.currentTimeMillis() - horaTbr < 250 -> status.text = "$t\nconferindo…"
                     cidade != null && cidade != Distritos.OUTRA && dataLida != null -> achou(t, cidade)
-                    cidade != null && cidade != Distritos.OUTRA && System.currentTimeMillis() - horaTbr > 450 -> achou(t, cidade)
+                    cidade != null && cidade != Distritos.OUTRA && System.currentTimeMillis() - horaTbr > 550 -> achou(t, cidade)
                     System.currentTimeMillis() - horaTbr > 800 -> achou(t, cidade) // não achou tudo a tempo
                     else -> status.text = "$t\nlendo cidade e data…"
                 }
