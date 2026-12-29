@@ -36,7 +36,7 @@ class MainActivity : AppCompatActivity() {
                     val data: String? = null, val hora: Long = System.currentTimeMillis(),
                     val fonte: Int = 0) { // 3 quadrado, 2 código de barras, 1 texto, 0 desconhecido
         val porTexto get() = fonte == 1
-        val origem get() = when (fonte) { 3 -> "quadrado"; 2 -> "código de barras"; 1 -> "texto"; else -> null }
+        val origem get() = when (fonte) { 3 -> "quadrado"; 2 -> "código de barras"; 1 -> "texto"; 4 -> "colado"; 5 -> "QR da lista"; else -> null }
         /** amarelo: data da etiqueta é a do dia do bipe ou já passou */
         val hoje get() = DataEtiqueta.hojeOuPassou(data, hora)
         val doDia get() = data != null && DataEtiqueta.ehHoje(data) && Nuvem.diaDe(hora) == Nuvem.diaDe(System.currentTimeMillis())
@@ -54,6 +54,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adaptador: Adaptador
     private var tom: ToneGenerator? = null
     private val prefs by lazy { getSharedPreferences("leitor", Context.MODE_PRIVATE) }
+
+    private val lerLista = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val l = r.data?.getStringArrayExtra("lista")
+        if (r.resultCode == RESULT_OK && l != null) confirmarLista(l.toList(), r.data?.getIntExtra("fonte", 1) ?: 1)
+    }
 
     private val ler = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val codigo = r.data?.getStringExtra("tbr")
@@ -115,7 +120,16 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnLer).setOnClickListener { abrirLeitor() }
         findViewById<MaterialButton>(R.id.btnCopiar).setOnClickListener { copiar() }
         findViewById<MaterialButton>(R.id.btnEnviar).setOnClickListener { enviar() }
-        findViewById<MaterialButton>(R.id.btnTexto).setOnClickListener { abrirLeitor(soTexto = true) }
+        findViewById<MaterialButton>(R.id.btnTexto).setOnClickListener {
+            AlertDialog.Builder(this).setTitle("Ler texto / lista")
+                .setItems(arrayOf("🔤 Ler 1 etiqueta pelo número escrito", "🖥 Ler lista da tela (computador)", "📋 Colar lista de TBR")) { _, i ->
+                    when (i) {
+                        0 -> abrirLeitor(soTexto = true)
+                        1 -> lerLista.launch(Intent(this, ListaActivity::class.java))
+                        2 -> colar()
+                    }
+                }.show()
+        }
         findViewById<MaterialButton>(R.id.btnPonto).setOnClickListener { startActivity(Intent(this, PontoActivity::class.java)) }
         findViewById<MaterialButton>(R.id.btnQr).setOnClickListener {
             val l = doDistrito()
@@ -198,6 +212,38 @@ class MainActivity : AppCompatActivity() {
                 msg.text = if (cidadeLida == null) "✅ $codigo adicionado (cidade não lida)." else "✅ $codigo adicionado."
             }
         }
+    }
+
+    /** Pega só os TBR do texto copiado, na ordem, sem repetir. */
+    private fun colar() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val txt = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        val l = Tbr.todos(txt)
+        if (l.isEmpty()) {
+            msg.text = if (txt.isNullOrBlank()) "Nada copiado. Copie o texto com os TBR e tente de novo." else "Não achei nenhum TBR no texto copiado."
+            return
+        }
+        confirmarLista(l, 4)
+    }
+
+    /** Mostra os TBR encontrados e adiciona todos, na ordem, ao distrito atual. */
+    private fun confirmarLista(l: List<String>, fonte: Int) {
+        val ja = l.filter { c -> itens.any { it.codigo == c } }
+        val novos = l - ja.toSet()
+        val origem = when (fonte) { 4 -> "do texto colado"; 5 -> "do QR da lista"; else -> "da tela (texto — vão em vermelho para conferir)" }
+        val corpo = "${l.size} TBR encontrados $origem:\n\n" +
+            l.mapIndexed { i, c -> "${i + 1}. $c" + if (c in ja) "  (já está na lista)" else "" }.joinToString("\n")
+        AlertDialog.Builder(this).setTitle("Adicionar em $distrito?").setMessage(corpo)
+            .setPositiveButton("Adicionar ${novos.size}") { _, _ ->
+                val pendente = fonte == 1
+                novos.forEach { itens.add(Item(it, distrito, null, pendente, null, fonte = fonte)) }
+                salvar(); atualizar()
+                som(if (pendente) Som.ERRADO else Som.OK)
+                msg.text = "✅ ${novos.size} TBR adicionados em $distrito" +
+                    (if (ja.isNotEmpty()) " · ${ja.size} já estavam" else "") +
+                    (if (pendente) " · confira os vermelhos (✕/✓)" else "")
+            }
+            .setNegativeButton("Cancelar", null).show()
     }
 
     private fun enviar() {

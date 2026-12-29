@@ -13,6 +13,10 @@ object Leitores {
     val barras by lazy {
         BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_CODE_128, Barcode.FORMAT_DATA_MATRIX).build())
     }
+    /** Para a lista na tela: QR Code (com vários TBR dentro) e quadrado. */
+    val lista by lazy {
+        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE, Barcode.FORMAT_DATA_MATRIX).build())
+    }
     val texto by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     /** Chamado quando o app abre: já deixa câmera e leitores prontos. */

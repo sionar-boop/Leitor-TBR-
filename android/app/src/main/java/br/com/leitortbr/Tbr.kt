@@ -10,4 +10,12 @@ object Tbr {
         val m = rx.find(limpo) ?: return null
         return "TBR" + m.groupValues[1]
     }
+
+    private val rxLista = Regex("""T\s?B\s?R\s?[/\-]?\s?(\d{9,13})(?!\d)""", RegexOption.IGNORE_CASE)
+
+    /** Todos os TBR de um texto, na ordem em que aparecem, sem repetir. */
+    fun todos(texto: String?): List<String> {
+        if (texto.isNullOrBlank()) return emptyList()
+        return rxLista.findAll(texto).map { "TBR" + it.groupValues[1] }.distinct().toList()
+    }
 }
